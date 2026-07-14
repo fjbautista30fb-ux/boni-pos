@@ -1,0 +1,9 @@
+import type { Product } from "@/types/product";
+
+export type ProductActionResult =
+  | { success: true; data: Product }
+  | { success: false; error: string };
+
+export type ProductDeleteResult =
+  | { success: true; data: { id: string | number } }
+  | { success: false; error: string };
