@@ -3,10 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { dashboardPathForRole } from "@/lib/auth/redirect";
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-// const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-// const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// const supabaseUrl = process.env.SUPABASE_URL;
+// const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 function redirectWithCookies(
   request: NextRequest,
@@ -91,7 +91,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  if (isLogin) {
+  if (isLogin || pathname === "/") {
     return redirectWithCookies(request, dashboard, supabaseResponse);
   }
 
