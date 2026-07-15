@@ -6,11 +6,10 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 
 import { ManagementModal } from "@/components/management/management-modal";
-import { PageHeader } from "@/components/management/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function SellerCatalogQr({
+export function SellerCatalogQrAction({
   storeId,
   storeName,
 }: {
@@ -39,22 +38,16 @@ export function SellerCatalogQr({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Dashboard"
-        description="Overview for your store."
-        action={
-          <Button
-            type="button"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => setOpen(true)}
-          >
-            <QrCodeIcon data-icon="inline-start" />
-            Catalog QR
-          </Button>
-        }
-      />
+    <>
+      <Button
+        type="button"
+        size="sm"
+        className="w-full sm:w-auto"
+        onClick={() => setOpen(true)}
+      >
+        <QrCodeIcon data-icon="inline-start" />
+        Catalog QR
+      </Button>
 
       <ManagementModal
         open={open}
@@ -116,6 +109,6 @@ export function SellerCatalogQr({
           </div>
         </div>
       </ManagementModal>
-    </div>
+    </>
   );
 }

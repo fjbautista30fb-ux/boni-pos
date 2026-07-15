@@ -1,5 +1,12 @@
-import { SellerCatalogQr } from "@/components/catalog/seller-catalog-qr";
+import { SellerDashboard } from "@/components/dashboard/seller-dashboard";
 import { requireSellerStoreId } from "@/lib/auth/session";
+import { computeSellerDashboardMetrics } from "@/lib/dashboard/seller-metrics";
+import {
+  mapTransactionRows,
+  TRANSACTION_WITH_ITEMS_SELECT,
+  type TransactionRow,
+} from "@/lib/queries/transaction-mappers";
+import type { Product } from "@/types/product";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 
@@ -8,14 +15,34 @@ export default async function Page() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const { data: store } = await supabase
-    .from("store")
-    .select("id, store_name")
-    .eq("id", storeId)
-    .maybeSingle();
+  const [{ data: store }, { data: products }, { data: transactions }] =
+    await Promise.all([
+      supabase
+        .from("store")
+        .select("id, store_name")
+        .eq("id", storeId)
+        .maybeSingle(),
+      supabase.from("product").select().eq("store_id", storeId),
+      supabase
+        .from("transaction")
+        .select(TRANSACTION_WITH_ITEMS_SELECT)
+        .eq("store_id", storeId)
+        .order("created_at", { ascending: false }),
+    ]);
 
   const storeName =
     (store as { store_name?: string } | null)?.store_name ?? "Your store";
 
-  return <SellerCatalogQr storeId={storeId} storeName={storeName} />;
+  const metrics = computeSellerDashboardMetrics(
+    (products ?? []) as Product[],
+    mapTransactionRows(transactions as TransactionRow[] | null),
+  );
+
+  return (
+    <SellerDashboard
+      storeId={storeId}
+      storeName={storeName}
+      metrics={metrics}
+    />
+  );
 }

@@ -7,3 +7,11 @@ export type ProductActionResult =
 export type ProductDeleteResult =
   | { success: true; data: { id: string | number } }
   | { success: false; error: string };
+
+export type ProductBulkRestockResult =
+  | {
+      success: true;
+      data: Product[];
+      errors?: string[];
+    }
+  | { success: false; error: string };
