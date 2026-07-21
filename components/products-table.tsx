@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -30,6 +31,7 @@ import {
   type StockStatus,
 } from "@/lib/stock-status";
 import { deleteProduct } from "@/server/products/delete-product";
+import { deleteProductsBulk } from "@/server/products/delete-products-bulk";
 import type { Product } from "@/types/product";
 import type { Store } from "@/types/store";
 
@@ -88,12 +90,18 @@ export function ProductsTable({
   onEdit,
   onRestock,
   onProductDeleted,
+  selectedIds,
+  onSelectedIdsChange,
+  onBulkRestock,
 }: {
   products: Product[];
   stores: Store[];
   onEdit?: (product: Product) => void;
   onRestock?: (product: Product) => void;
   onProductDeleted?: (id: Product["id"]) => void;
+  selectedIds?: Set<string>;
+  onSelectedIdsChange?: (ids: Set<string>) => void;
+  onBulkRestock?: (products: Product[]) => void;
 }) {
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
@@ -102,6 +110,10 @@ export function ProductsTable({
   const [view, setView] = useState<InventoryView>("table");
   const [pendingId, setPendingId] = useState<Product["id"] | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  const selection = selectedIds ?? new Set<string>();
 
   const storeNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -125,6 +137,77 @@ export function ProductsTable({
 
     return sortByName(filtered, nameSort);
   }, [products, query, storeNameById, nameSort, stockFilter]);
+
+  const selectedProducts = useMemo(
+    () => products.filter((product) => selection.has(String(product.id))),
+    [products, selection],
+  );
+
+  const allFilteredSelected =
+    filteredProducts.length > 0 &&
+    filteredProducts.every((product) => selection.has(String(product.id)));
+
+  function toggleRowSelected(product: Product, checked: boolean) {
+    if (!onSelectedIdsChange) return;
+    const next = new Set(selection);
+    const key = String(product.id);
+    if (checked) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    onSelectedIdsChange(next);
+  }
+
+  function toggleSelectAllFiltered(checked: boolean) {
+    if (!onSelectedIdsChange) return;
+    const next = new Set(selection);
+    for (const product of filteredProducts) {
+      const key = String(product.id);
+      if (checked) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
+    }
+    onSelectedIdsChange(next);
+  }
+
+  function clearSelection() {
+    onSelectedIdsChange?.(new Set());
+  }
+
+  async function confirmBulkDelete() {
+    if (selectedProducts.length === 0) return;
+
+    setIsBulkDeleting(true);
+    const result = await deleteProductsBulk({
+      ids: selectedProducts.map((product) => product.id),
+    });
+    setIsBulkDeleting(false);
+
+    if (!result.success) {
+      toast.error("Could not delete products", {
+        description: result.error,
+      });
+      return;
+    }
+
+    toast.success(
+      `Deleted ${result.data.length} product${result.data.length === 1 ? "" : "s"}`,
+    );
+
+    if (result.errors?.length) {
+      toast.warning("Some products failed to delete", {
+        description: result.errors.join(" · "),
+      });
+    }
+
+    for (const id of result.data) {
+      onProductDeleted?.(id);
+    }
+    clearSelection();
+  }
 
   async function confirmDelete() {
     if (!productToDelete) return;
@@ -212,6 +295,44 @@ export function ProductsTable({
             </select>
           </div>
         </div>
+
+        {view === "table" && selectedProducts.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
+            <p className="text-sm font-medium">
+              {selectedProducts.length} selected
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => clearSelection()}
+              >
+                Clear
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => onBulkRestock?.(selectedProducts)}
+              >
+                Bulk Restock
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={isBulkDeleting}
+                onClick={() => setBulkDeleteConfirmOpen(true)}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {showEmpty ? (
           <p className="py-16 text-center text-muted-foreground">
@@ -314,6 +435,15 @@ export function ProductsTable({
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="h-12 w-10 px-3">
+                  <Checkbox
+                    checked={allFilteredSelected}
+                    onCheckedChange={(checked) =>
+                      toggleSelectAllFiltered(checked === true)
+                    }
+                    aria-label="Select all visible products"
+                  />
+                </TableHead>
                 <TableHead className="h-12 px-3">Product</TableHead>
                 <TableHead className="hidden h-12 px-3 sm:table-cell">
                   SKU
@@ -345,6 +475,15 @@ export function ProductsTable({
 
                 return (
                   <TableRow key={product.id}>
+                    <TableCell className="px-3 py-3">
+                      <Checkbox
+                        checked={selection.has(String(product.id))}
+                        onCheckedChange={(checked) =>
+                          toggleRowSelected(product, checked === true)
+                        }
+                        aria-label={`Select ${product.name}`}
+                      />
+                    </TableCell>
                     <TableCell className="px-3 py-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
@@ -435,6 +574,16 @@ export function ProductsTable({
         confirmLabel="Delete"
         destructive
         onConfirm={confirmDelete}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteConfirmOpen}
+        onOpenChange={setBulkDeleteConfirmOpen}
+        title="Delete selected products?"
+        description={`Permanently delete ${selectedProducts.length} product${selectedProducts.length === 1 ? "" : "s"}? This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={confirmBulkDelete}
       />
     </>
   );

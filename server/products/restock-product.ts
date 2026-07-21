@@ -18,6 +18,7 @@ const restockProductSchema = z.object({
     .min(1, "Quantity must be at least 1"),
   note: z.string().trim().max(500, "Note is too long").optional(),
   cost: z.number().min(0, "Cost must be 0 or greater").optional(),
+  price: z.number().min(0, "Price must be 0 or greater").optional(),
 });
 
 export async function restockProduct(input: {
@@ -25,6 +26,7 @@ export async function restockProduct(input: {
   quantity: number;
   note?: string;
   cost?: number;
+  price?: number;
 }): Promise<ProductActionResult> {
   const parsed = restockProductSchema.safeParse(input);
 
@@ -79,10 +81,15 @@ export async function restockProduct(input: {
   const updatePayload: {
     stock_qty: number;
     cost?: number;
+    price?: number;
   } = { stock_qty: newQty };
 
   if (parsed.data.cost !== undefined) {
     updatePayload.cost = parsed.data.cost;
+  }
+
+  if (parsed.data.price !== undefined) {
+    updatePayload.price = parsed.data.price;
   }
 
   let updateQuery = supabase

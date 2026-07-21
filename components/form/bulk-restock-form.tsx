@@ -1,11 +1,10 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
-import { SearchIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,22 +13,38 @@ import { restockProductsBulk } from "@/server/products/restock-products-bulk";
 import type { Product } from "@/types/product";
 
 type LineState = {
-  selected: boolean;
   quantity: string;
+  cost: string;
+  price: string;
 };
+
+type LineField = "quantity" | "cost" | "price";
+type LineErrors = Partial<Record<LineField, string>>;
 
 type PendingItem = {
   product_id: string | number;
   name: string;
   quantity: number;
+  cost: number;
+  price: number;
   currentQty: number;
   nextQty: number;
 };
 
-function matchesProduct(product: Product, query: string) {
-  if (!query) return true;
-  const haystack = [product.name, product.sku ?? ""].join(" ").toLowerCase();
-  return haystack.includes(query);
+function defaultLine(product: Product): LineState {
+  return {
+    quantity: "1",
+    cost: String(Number(product.cost)),
+    price: String(Number(product.price)),
+  };
+}
+
+function buildInitialLines(products: Product[]): Record<string, LineState> {
+  const lines: Record<string, LineState> = {};
+  for (const product of products) {
+    lines[String(product.id)] = defaultLine(product);
+  }
+  return lines;
 }
 
 export function BulkRestockForm({
@@ -39,88 +54,118 @@ export function BulkRestockForm({
   products: Product[];
   onSuccess?: (products: Product[]) => void;
 }) {
-  const [step, setStep] = useState<"select" | "confirm">("select");
-  const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search);
+  const [step, setStep] = useState<"edit" | "confirm">("edit");
   const [note, setNote] = useState("");
-  const [lines, setLines] = useState<Record<string, LineState>>({});
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const [lines, setLines] = useState<Record<string, LineState>>(() =>
+    buildInitialLines(products),
+  );
+  const [lineErrors, setLineErrors] = useState<Record<string, LineErrors>>(
+    {},
+  );
+  const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const query = deferredSearch.trim().toLowerCase();
+  const rows = useMemo(
+    () => products.filter((product) => !removedIds.has(String(product.id))),
+    [products, removedIds],
+  );
 
-  const sortedProducts = useMemo(() => {
-    const filtered = !query
-      ? products
-      : products.filter((product) => matchesProduct(product, query));
-    return [...filtered].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-    );
-  }, [products, query]);
-
-  const pendingItems = useMemo((): PendingItem[] => {
-    const items: PendingItem[] = [];
-    for (const product of products) {
-      const line = lines[String(product.id)];
-      if (!line?.selected) continue;
-      const quantity = Number(line.quantity);
-      if (!Number.isInteger(quantity) || quantity < 1) continue;
-      const currentQty = Number(product.stock_qty);
-      items.push({
-        product_id: product.id,
-        name: product.name,
-        quantity,
-        currentQty,
-        nextQty: currentQty + quantity,
-      });
-    }
-    items.sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-    );
-    return items;
-  }, [products, lines]);
-
-  function getLine(productId: string | number): LineState {
-    return lines[String(productId)] ?? { selected: false, quantity: "" };
+  function getLine(product: Product): LineState {
+    return lines[String(product.id)] ?? defaultLine(product);
   }
 
   function updateLine(productId: string | number, patch: Partial<LineState>) {
     const key = String(productId);
-    setLines((current) => {
-      const prev = current[key] ?? { selected: false, quantity: "" };
-      return {
-        ...current,
-        [key]: { ...prev, ...patch },
-      };
+    setLines((current) => ({
+      ...current,
+      [key]: { ...(current[key] ?? { quantity: "1", cost: "", price: "" }), ...patch },
+    }));
+    setLineErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
     });
   }
 
-  function toggleSelected(productId: string | number, selected: boolean) {
-    setLines((current) => {
-      const key = String(productId);
-      const prev = current[key] ?? { selected: false, quantity: "" };
-      return {
-        ...current,
-        [key]: {
-          selected,
-          quantity: selected ? prev.quantity || "1" : prev.quantity,
-        },
-      };
+  function removeRow(productId: string | number) {
+    const key = String(productId);
+    setRemovedIds((current) => {
+      const next = new Set(current);
+      next.add(key);
+      return next;
+    });
+    setLineErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
     });
   }
 
   function handleReview(event: React.FormEvent) {
     event.preventDefault();
-    if (pendingItems.length === 0) {
-      toast.error("Select products and enter quantities to restock");
+
+    if (rows.length === 0) {
+      toast.error("Add at least one product to restock");
       return;
     }
+
+    const nextErrors: Record<string, LineErrors> = {};
+    const items: PendingItem[] = [];
+
+    for (const product of rows) {
+      const key = String(product.id);
+      const line = getLine(product);
+      const errors: LineErrors = {};
+
+      const quantity = Number(line.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        errors.quantity = "Enter a whole number of at least 1";
+      }
+
+      const cost = Number(line.cost);
+      if (line.cost.trim() === "" || !Number.isFinite(cost) || cost < 0) {
+        errors.cost = "Enter a valid cost";
+      }
+
+      const price = Number(line.price);
+      if (line.price.trim() === "" || !Number.isFinite(price) || price < 0) {
+        errors.price = "Enter a valid price";
+      }
+
+      if (Object.keys(errors).length > 0) {
+        nextErrors[key] = errors;
+        continue;
+      }
+
+      const currentQty = Number(product.stock_qty);
+      items.push({
+        product_id: product.id,
+        name: product.name,
+        quantity,
+        cost,
+        price,
+        currentQty,
+        nextQty: currentQty + quantity,
+      });
+    }
+
+    setLineErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      toast.error("Fix the highlighted rows before continuing");
+      return;
+    }
+
+    setPendingItems(items);
     setStep("confirm");
   }
 
   async function handleConfirmRestock() {
     if (pendingItems.length === 0) {
-      toast.error("Select products and enter quantities to restock");
-      setStep("select");
+      setStep("edit");
       return;
     }
 
@@ -133,6 +178,8 @@ export function BulkRestockForm({
       items: pendingItems.map((item) => ({
         product_id: item.product_id,
         quantity: item.quantity,
+        cost: item.cost,
+        price: item.price,
       })),
       note: note.trim() ? note.trim() : undefined,
     });
@@ -162,10 +209,10 @@ export function BulkRestockForm({
       });
     }
 
-    setLines({});
     setNote("");
-    setSearch("");
-    setStep("select");
+    setRemovedIds(new Set());
+    setPendingItems([]);
+    setStep("edit");
     onSuccess?.(result.data);
   }
 
@@ -194,7 +241,8 @@ export function BulkRestockForm({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{item.name}</p>
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    Stock: {item.currentQty} → {item.nextQty}
+                    Stock: {item.currentQty} → {item.nextQty} · Cost:{" "}
+                    {item.cost.toFixed(2)} · Price: {item.price.toFixed(2)}
                   </p>
                 </div>
                 <p className="shrink-0 text-sm font-medium tabular-nums">
@@ -210,7 +258,7 @@ export function BulkRestockForm({
             type="button"
             variant="outline"
             disabled={isSubmitting}
-            onClick={() => setStep("select")}
+            onClick={() => setStep("edit")}
           >
             Back
           </Button>
@@ -226,6 +274,16 @@ export function BulkRestockForm({
     );
   }
 
+  const errorEntries = rows
+    .map((product) => ({
+      product,
+      errors: lineErrors[String(product.id)],
+    }))
+    .filter(
+      (entry): entry is { product: Product; errors: LineErrors } =>
+        Boolean(entry.errors) && Object.keys(entry.errors!).length > 0,
+    );
+
   return (
     <form onSubmit={handleReview} className="grid gap-4">
       <div className="grid gap-2">
@@ -238,65 +296,96 @@ export function BulkRestockForm({
         />
       </div>
 
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name or SKU"
-          className="pl-8"
-          aria-label="Search products"
-        />
+      <div className="flex items-center gap-3 px-3">
+        <div className="min-w-0 flex-1" />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <p className="w-24 text-right text-xs text-muted-foreground">Cost</p>
+          <p className="w-24 text-right text-xs text-muted-foreground">
+            Price
+          </p>
+          <p className="w-16 text-right text-xs text-muted-foreground">Pcs</p>
+          <div className="size-7 shrink-0" />
+        </div>
       </div>
 
-      <div className="max-h-72 overflow-y-auto rounded-md border">
-        {sortedProducts.length === 0 ? (
+      <div className="max-h-96 overflow-y-auto rounded-md border">
+        {rows.length === 0 ? (
           <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-            No products match your search.
+            No products left to restock.
           </p>
         ) : (
           <ul className="divide-y">
-            {sortedProducts.map((product) => {
-              const line = getLine(product.id);
-              const id = String(product.id);
+            {rows.map((product) => {
+              const line = getLine(product);
+              const errors = lineErrors[String(product.id)];
 
               return (
                 <li
-                  key={id}
+                  key={String(product.id)}
                   className="flex items-center gap-3 px-3 py-2.5"
                 >
-                  <Checkbox
-                    checked={line.selected}
-                    onCheckedChange={(checked) =>
-                      toggleSelected(product.id, checked === true)
-                    }
-                    aria-label={`Select ${product.name}`}
-                  />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{product.name}</p>
+                    <p className="truncate text-sm font-medium">
+                      {product.name}
+                    </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {[product.sku, `Qty ${product.stock_qty}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                   </div>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
-                    disabled={!line.selected}
-                    value={line.selected ? line.quantity : ""}
-                    onChange={(event) =>
-                      updateLine(product.id, {
-                        selected: true,
-                        quantity: event.target.value,
-                      })
-                    }
-                    className="h-8 w-20 text-right tabular-nums"
-                    aria-label={`Quantity for ${product.name}`}
-                    placeholder="0"
-                  />
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      inputMode="decimal"
+                      value={line.cost}
+                      onChange={(event) =>
+                        updateLine(product.id, { cost: event.target.value })
+                      }
+                      className="h-8 w-24 text-right tabular-nums"
+                      aria-label={`Cost for ${product.name}`}
+                      aria-invalid={Boolean(errors?.cost)}
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      inputMode="decimal"
+                      value={line.price}
+                      onChange={(event) =>
+                        updateLine(product.id, { price: event.target.value })
+                      }
+                      className="h-8 w-24 text-right tabular-nums"
+                      aria-label={`Price for ${product.name}`}
+                      aria-invalid={Boolean(errors?.price)}
+                    />
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      value={line.quantity}
+                      onChange={(event) =>
+                        updateLine(product.id, {
+                          quantity: event.target.value,
+                        })
+                      }
+                      className="h-8 w-16 text-right tabular-nums"
+                      aria-label={`Quantity for ${product.name}`}
+                      aria-invalid={Boolean(errors?.quantity)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => removeRow(product.id)}
+                      aria-label={`Remove ${product.name}`}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -304,14 +393,23 @@ export function BulkRestockForm({
         )}
       </div>
 
+      {errorEntries.length > 0 ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <ul className="list-inside list-disc space-y-0.5">
+            {errorEntries.map(({ product, errors }) =>
+              Object.values(errors).map((message, messageIndex) => (
+                <li key={`${product.id}-${messageIndex}`}>
+                  {product.name}: {message}
+                </li>
+              )),
+            )}
+          </ul>
+        </div>
+      ) : null}
+
       <DialogFooter>
-        <Button
-          type="submit"
-          disabled={pendingItems.length === 0}
-        >
-          {pendingItems.length > 0
-            ? `Review ${pendingItems.length}`
-            : "Review"}
+        <Button type="submit" disabled={rows.length === 0}>
+          {rows.length > 0 ? `Review ${rows.length}` : "Review"}
         </Button>
       </DialogFooter>
     </form>

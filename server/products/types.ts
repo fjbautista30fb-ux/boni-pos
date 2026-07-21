@@ -15,3 +15,11 @@ export type ProductBulkRestockResult =
       errors?: string[];
     }
   | { success: false; error: string };
+
+export type ProductBulkCreateResult =
+  | { success: true; data: Product[] }
+  | { success: false; error: string };
+
+export type ProductBulkDeleteResult =
+  | { success: true; data: (string | number)[]; errors?: string[] }
+  | { success: false; error: string };

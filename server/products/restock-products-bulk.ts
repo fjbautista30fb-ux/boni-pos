@@ -15,6 +15,8 @@ const bulkRestockSchema = z.object({
           .number()
           .int("Quantity must be a whole number")
           .min(1, "Quantity must be at least 1"),
+        cost: z.number().min(0, "Cost must be 0 or greater").optional(),
+        price: z.number().min(0, "Price must be 0 or greater").optional(),
       }),
     )
     .min(1, "Select at least one product to restock"),
@@ -22,7 +24,12 @@ const bulkRestockSchema = z.object({
 });
 
 export async function restockProductsBulk(input: {
-  items: { product_id: string | number; quantity: number }[];
+  items: {
+    product_id: string | number;
+    quantity: number;
+    cost?: number;
+    price?: number;
+  }[];
   note?: string;
 }): Promise<ProductBulkRestockResult> {
   const parsed = bulkRestockSchema.safeParse(input);
@@ -47,6 +54,8 @@ export async function restockProductsBulk(input: {
       product_id: item.product_id,
       quantity: item.quantity,
       note,
+      cost: item.cost,
+      price: item.price,
     });
 
     if (result.success) {

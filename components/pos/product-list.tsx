@@ -1,7 +1,13 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { SearchIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Input } from "@/components/ui/input";
@@ -31,6 +37,15 @@ function matchesQuery(product: Product, query: string): boolean {
     .toLowerCase();
 
   return haystack.includes(query);
+}
+
+function findByExactSku(products: Product[], code: string): Product | undefined {
+  const normalized = code.toLowerCase();
+  return products.find((product) => {
+    const sku = product.sku?.trim();
+    if (!sku) return false;
+    return sku.toLowerCase() === normalized;
+  });
 }
 
 type NameSort = "name-asc" | "name-desc";
@@ -67,6 +82,41 @@ export function PosProductList({
     return sortByName(filtered, nameSort);
   }, [products, query, nameSort]);
 
+  function handleScanOrSearchKeyDown(
+    event: KeyboardEvent<HTMLInputElement>,
+  ) {
+    if (event.key !== "Enter") return;
+
+    event.preventDefault();
+
+    const code = search.trim();
+    if (!code) return;
+
+    if (!onAddProduct) return;
+
+    const match = findByExactSku(products, code);
+    setSearch("");
+
+    if (!match) {
+      toast.error("No product for this barcode", {
+        description: code,
+      });
+      return;
+    }
+
+    if (getStockStatus(match.stock_qty, match.threshold) === "out_of_stock") {
+      toast.error("Out of stock", {
+        description: match.name,
+      });
+      return;
+    }
+
+    onAddProduct(match);
+    toast.success("Added to cart", {
+      description: match.name,
+    });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
@@ -76,9 +126,11 @@ export function PosProductList({
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, SKU..."
-            aria-label="Search products"
+            onKeyDown={handleScanOrSearchKeyDown}
+            placeholder="Search or scan SKU…"
+            aria-label="Search or scan product SKU"
             className="pl-6"
+            autoFocus
           />
         </div>
         <select

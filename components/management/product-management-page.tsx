@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PlusIcon } from "lucide-react";
 
+import { BulkProductForm } from "@/components/form/bulk-product-form";
 import { BulkRestockForm } from "@/components/form/bulk-restock-form";
 import { ProductForm } from "@/components/form/product-form";
 import { RestockForm } from "@/components/form/restock-form";
@@ -43,6 +44,13 @@ export function ProductManagementPage({
     null,
   );
   const [bulkRestockOpen, setBulkRestockOpen] = useState(false);
+  const [bulkRestockPreselect, setBulkRestockPreselect] = useState<Product[]>(
+    [],
+  );
+  const [bulkAddOpen, setBulkAddOpen] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [movements, setMovements] =
     useState<StockMovementListItem[]>(initialMovements);
@@ -111,10 +119,22 @@ export function ProductManagementPage({
     await refreshMovements();
   }
 
+  function handleBulkRestockRequest(selected: Product[]) {
+    setBulkRestockPreselect(selected);
+    setBulkRestockOpen(true);
+  }
+
   async function handleBulkRestockSuccess(updated: Product[]) {
     mergeProducts(updated);
     setBulkRestockOpen(false);
+    setBulkRestockPreselect([]);
+    setSelectedProductIds(new Set());
     await refreshMovements();
+  }
+
+  function handleBulkAddSuccess(created: Product[]) {
+    setProducts((current) => [...created, ...current]);
+    setBulkAddOpen(false);
   }
 
   function handleProductDeleted(id: Product["id"]) {
@@ -142,10 +162,9 @@ export function ProductManagementPage({
                     variant="outline"
                     size="sm"
                     className="w-full sm:w-auto"
-                    onClick={() => setBulkRestockOpen(true)}
-                    disabled={products.length === 0}
+                    onClick={() => setBulkAddOpen(true)}
                   >
-                    Bulk Restock
+                    Bulk Add
                   </Button>
                   <Button
                     type="button"
@@ -192,6 +211,9 @@ export function ProductManagementPage({
               onEdit={handleEdit}
               onRestock={handleRestock}
               onProductDeleted={handleProductDeleted}
+              selectedIds={selectedProductIds}
+              onSelectedIdsChange={setSelectedProductIds}
+              onBulkRestock={handleBulkRestockRequest}
             />
           ) : (
             <StockHistoryTable
@@ -243,12 +265,26 @@ export function ProductManagementPage({
         open={bulkRestockOpen}
         onOpenChange={setBulkRestockOpen}
         title="Bulk Restock"
-        description="Select products and enter how many to add from this trip."
-        contentClassName="sm:max-w-lg"
+        description="Enter cost, price, and quantity for the selected products."
+        contentClassName="sm:max-w-2xl"
       >
         <BulkRestockForm
-          products={products}
+          products={bulkRestockPreselect}
           onSuccess={handleBulkRestockSuccess}
+        />
+      </ManagementModal>
+
+      <ManagementModal
+        open={bulkAddOpen}
+        onOpenChange={setBulkAddOpen}
+        title="Bulk Add Products"
+        description="Enter multiple products in a table and save them all at once."
+        contentClassName="sm:max-w-5xl"
+      >
+        <BulkProductForm
+          stores={stores}
+          lockedStoreId={lockedStoreId}
+          onSuccess={handleBulkAddSuccess}
         />
       </ManagementModal>
     </div>
