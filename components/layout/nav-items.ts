@@ -50,6 +50,11 @@ export const sellerNav: NavItem[] = [
     icon: PackageIcon,
   },
   {
+    title: "Customers",
+    url: "/seller/customers",
+    icon: UsersIcon,
+  },
+  {
     title: "POS",
     url: "/seller/pos",
     icon: ShoppingCartIcon,

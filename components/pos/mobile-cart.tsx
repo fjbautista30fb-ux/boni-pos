@@ -16,6 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import type { Customer } from "@/types/customer";
 import type { Product } from "@/types/product";
 
 export function PosMobileCart({
@@ -25,6 +26,9 @@ export function PosMobileCart({
   onRemove,
   note,
   onNoteChange,
+  customers,
+  customerId,
+  onCustomerIdChange,
   onCheckout,
 }: {
   lines: CartLine[];
@@ -33,6 +37,9 @@ export function PosMobileCart({
   onRemove: (productId: Product["id"]) => void;
   note: string;
   onNoteChange: (note: string) => void;
+  customers: Customer[];
+  customerId: string | number | null;
+  onCustomerIdChange: (customerId: string | number | null) => void;
   onCheckout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -97,6 +104,9 @@ export function PosMobileCart({
             onRemove={onRemove}
             note={note}
             onNoteChange={onNoteChange}
+            customers={customers}
+            customerId={customerId}
+            onCustomerIdChange={onCustomerIdChange}
             onCheckout={handleCheckout}
             className="max-h-[90vh] min-h-[60vh] border-0"
           />

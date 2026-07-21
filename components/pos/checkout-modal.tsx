@@ -42,6 +42,8 @@ export function PosCheckoutModal({
   onOpenChange,
   lines,
   note,
+  customerName,
+  hasCustomer,
   saving,
   onSave,
 }: {
@@ -49,6 +51,8 @@ export function PosCheckoutModal({
   onOpenChange: (open: boolean) => void;
   lines: CartLine[];
   note: string;
+  customerName: string | null;
+  hasCustomer: boolean;
   saving?: boolean;
   onSave: (payload: {
     amountPaid: number;
@@ -69,10 +73,13 @@ export function PosCheckoutModal({
     amountPaid === null ? null : deriveStatus(amountPaid, total);
   const change =
     amountPaid === null ? null : amountPaid - total;
+  const needsCustomer = status !== null && status !== "Paid";
+  const missingCustomer = needsCustomer && !hasCustomer;
   const canSave =
     amountPaid !== null &&
     paymentMode !== null &&
     modes.includes(paymentMode) &&
+    !missingCustomer &&
     !saving;
 
   useEffect(() => {
@@ -146,6 +153,18 @@ export function PosCheckoutModal({
                 <p className="text-sm whitespace-pre-wrap">{note.trim()}</p>
               </div>
             ) : null}
+
+            <div className="space-y-1">
+              <p className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+                Customer
+              </p>
+              <p className="text-sm">{customerName ?? "Walk-in (no customer)"}</p>
+              {missingCustomer ? (
+                <p className="text-sm text-destructive">
+                  Select a customer in the cart for utang or partial payment.
+                </p>
+              ) : null}
+            </div>
 
             <div className="flex items-baseline justify-between gap-2 border-t pt-3">
               <div>

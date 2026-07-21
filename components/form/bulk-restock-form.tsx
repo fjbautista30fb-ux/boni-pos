@@ -60,9 +60,7 @@ export function BulkRestockForm({
   const [lines, setLines] = useState<Record<string, LineState>>(() =>
     buildInitialLines(products),
   );
-  const [lineErrors, setLineErrors] = useState<Record<string, LineErrors>>(
-    {},
-  );
+  const [lineErrors, setLineErrors] = useState<Record<string, LineErrors>>({});
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -75,11 +73,28 @@ export function BulkRestockForm({
     return lines[String(product.id)] ?? defaultLine(product);
   }
 
+  const totalRestockValue = useMemo(
+    () =>
+      rows.reduce((sum, product) => {
+        const line = getLine(product);
+        const quantity = Number(line.quantity);
+        const price = Number(line.price);
+        if (!Number.isFinite(quantity) || !Number.isFinite(price)) {
+          return sum;
+        }
+        return sum + quantity * price;
+      }, 0),
+    [rows, lines],
+  );
+
   function updateLine(productId: string | number, patch: Partial<LineState>) {
     const key = String(productId);
     setLines((current) => ({
       ...current,
-      [key]: { ...(current[key] ?? { quantity: "1", cost: "", price: "" }), ...patch },
+      [key]: {
+        ...(current[key] ?? { quantity: "1", cost: "", price: "" }),
+        ...patch,
+      },
     }));
     setLineErrors((current) => {
       if (!current[key]) return current;
@@ -218,6 +233,10 @@ export function BulkRestockForm({
 
   if (step === "confirm") {
     const trimmedNote = note.trim();
+    const grandTotal = pendingItems.reduce(
+      (sum, item) => sum + item.quantity * item.price,
+      0,
+    );
 
     return (
       <div className="grid gap-4">
@@ -245,12 +264,22 @@ export function BulkRestockForm({
                     {item.cost.toFixed(2)} · Price: {item.price.toFixed(2)}
                   </p>
                 </div>
-                <p className="shrink-0 text-sm font-medium tabular-nums">
-                  +{item.quantity}
-                </p>
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-medium tabular-nums">
+                    +{item.quantity}
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {(item.quantity * item.price).toFixed(2)}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 text-sm">
+          <p className="font-medium">Total restocked item price</p>
+          <p className="font-medium tabular-nums">{grandTotal.toFixed(2)}</p>
         </div>
 
         <DialogFooter className="gap-2 sm:justify-between">
@@ -296,13 +325,18 @@ export function BulkRestockForm({
         />
       </div>
 
+      <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 text-sm">
+        <p className="font-medium">Total restocked item price</p>
+        <p className="font-medium tabular-nums">
+          {totalRestockValue.toFixed(2)}
+        </p>
+      </div>
+
       <div className="flex items-center gap-3 px-3">
         <div className="min-w-0 flex-1" />
         <div className="flex shrink-0 items-center gap-1.5">
           <p className="w-24 text-right text-xs text-muted-foreground">Cost</p>
-          <p className="w-24 text-right text-xs text-muted-foreground">
-            Price
-          </p>
+          <p className="w-24 text-right text-xs text-muted-foreground">Price</p>
           <p className="w-16 text-right text-xs text-muted-foreground">Pcs</p>
           <div className="size-7 shrink-0" />
         </div>

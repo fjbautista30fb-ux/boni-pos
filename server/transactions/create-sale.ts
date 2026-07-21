@@ -42,6 +42,7 @@ export async function createSale(input: {
   amountPaid: number;
   paymentMode: PaymentMode;
   items: SaleItemInput[];
+  customerId?: string | number | null;
 }): Promise<CreateSaleResult> {
   const { amountPaid, paymentMode, items } = input;
 
@@ -86,9 +87,40 @@ export async function createSale(input: {
   }
 
   const paymentStatus = derivePaymentStatus(amountPaid, totalAmount);
+  const hasCustomer =
+    input.customerId !== null &&
+    input.customerId !== undefined &&
+    input.customerId !== "";
+
+  if (paymentStatus !== "Paid" && !hasCustomer) {
+    return {
+      success: false,
+      error: "Select a customer for utang or partial payment",
+    };
+  }
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
+
+  let customerId: string | number | null = null;
+
+  if (hasCustomer) {
+    const { data: customer, error: customerError } = await supabase
+      .from("customer")
+      .select("id")
+      .eq("id", input.customerId)
+      .eq("store_id", storeId)
+      .maybeSingle();
+
+    if (customerError || !customer) {
+      return {
+        success: false,
+        error: customerError?.message ?? "Customer not found",
+      };
+    }
+
+    customerId = customer.id;
+  }
 
   const productIds = [...new Set(items.map((item) => item.productId))];
 
@@ -124,6 +156,7 @@ export async function createSale(input: {
     .from("transaction")
     .insert({
       store_id: storeId,
+      customer_id: customerId,
       total_amount: totalAmount,
       total_cost: totalCost,
       amount_paid: amountPaid,

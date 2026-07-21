@@ -4,6 +4,7 @@ export type PaymentStatus = "Paid" | "Unpaid" | "Partial";
 export type Transaction = {
   id: string | number;
   store_id: string | number | null;
+  customer_id?: string | number | null;
   total_amount: number;
   total_cost: number;
   amount_paid: number;

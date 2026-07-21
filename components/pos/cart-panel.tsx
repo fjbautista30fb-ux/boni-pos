@@ -4,14 +4,24 @@ import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import type { Customer } from "@/types/customer";
 import type { Product } from "@/types/product";
 
 export type CartLine = {
   product: Product;
   qty: number;
 };
+
+const NONE_CUSTOMER = "__none__";
 
 function formatMoney(value: number) {
   return Number(value).toLocaleString(undefined, {
@@ -40,6 +50,9 @@ export function PosCartPanel({
   onRemove,
   note,
   onNoteChange,
+  customers,
+  customerId,
+  onCustomerIdChange,
   onCheckout,
   className,
 }: {
@@ -49,12 +62,25 @@ export function PosCartPanel({
   onRemove: (productId: Product["id"]) => void;
   note: string;
   onNoteChange: (note: string) => void;
+  customers: Customer[];
+  customerId: string | number | null;
+  onCustomerIdChange: (customerId: string | number | null) => void;
   onCheckout: () => void;
   className?: string;
 }) {
   const itemCount = cartItemCount(lines);
   const total = cartTotal(lines);
   const canCheckout = lines.length > 0;
+
+  const customerItems = [
+    { value: NONE_CUSTOMER, label: "Walk-in (no customer)" },
+    ...customers.map((customer) => ({
+      value: String(customer.id),
+      label: customer.phone
+        ? `${customer.name} · ${customer.phone}`
+        : customer.name,
+    })),
+  ];
 
   return (
     <div
@@ -167,6 +193,41 @@ export function PosCartPanel({
             rows={2}
             className="min-h-16 resize-none"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label
+            htmlFor="pos-sale-customer"
+            className="text-xs tracking-wider uppercase"
+          >
+            Customer
+          </Label>
+          <Select
+            value={customerId == null ? NONE_CUSTOMER : String(customerId)}
+            onValueChange={(value) => {
+              if (value == null || value === NONE_CUSTOMER) {
+                onCustomerIdChange(null);
+                return;
+              }
+              onCustomerIdChange(value);
+            }}
+            items={customerItems}
+            modal={false}
+          >
+            <SelectTrigger id="pos-sale-customer" className="w-full">
+              <SelectValue placeholder="Walk-in (no customer)" />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              {customerItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Required for utang or partial payment.
+          </p>
         </div>
 
         <Button

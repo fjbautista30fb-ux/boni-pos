@@ -32,6 +32,7 @@ import {
   transactionsQueryKey,
 } from "@/lib/queries/transactions";
 import { createSale } from "@/server/transactions/create-sale";
+import type { Customer } from "@/types/customer";
 import type { Product } from "@/types/product";
 import type { PaymentMode, TransactionWithItems } from "@/types/transaction";
 
@@ -41,10 +42,12 @@ export function PosPage({
   storeId,
   initialProducts,
   initialTransactions,
+  initialCustomers,
 }: {
   storeId: string | number;
   initialProducts: Product[];
   initialTransactions: TransactionWithItems[];
+  initialCustomers: Customer[];
 }) {
   const queryClient = useQueryClient();
   const { data: products = initialProducts } = useQuery({
@@ -66,10 +69,18 @@ export function PosPage({
   const [tab, setTab] = useState<PosTab>("pos");
   const [lines, setLines] = useState<CartLine[]>([]);
   const [note, setNote] = useState("");
+  const [customerId, setCustomerId] = useState<string | number | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+
+  const selectedCustomer =
+    customerId == null
+      ? null
+      : (initialCustomers.find(
+          (customer) => String(customer.id) === String(customerId),
+        ) ?? null);
 
   function getLatestProduct(productId: Product["id"]) {
     return products.find((product) => product.id === productId);
@@ -144,6 +155,7 @@ export function PosPage({
       storeId,
       amountPaid: payload.amountPaid,
       paymentMode: payload.paymentMode,
+      customerId,
       items: snapshotLines.map((line) => ({
         productId: line.product.id,
         quantity: line.qty,
@@ -177,6 +189,7 @@ export function PosPage({
 
     setLines([]);
     setNote("");
+    setCustomerId(null);
     setCheckoutOpen(false);
     setReceiptOpen(true);
 
@@ -244,6 +257,9 @@ export function PosPage({
                     onRemove={remove}
                     note={note}
                     onNoteChange={setNote}
+                    customers={initialCustomers}
+                    customerId={customerId}
+                    onCustomerIdChange={setCustomerId}
                     onCheckout={openCheckout}
                     className="sticky top-4 min-h-72 max-h-[calc(100dvh-8rem)]"
                   />
@@ -271,6 +287,9 @@ export function PosPage({
           onRemove={remove}
           note={note}
           onNoteChange={setNote}
+          customers={initialCustomers}
+          customerId={customerId}
+          onCustomerIdChange={setCustomerId}
           onCheckout={openCheckout}
         />
       ) : null}
@@ -280,6 +299,8 @@ export function PosPage({
         onOpenChange={setCheckoutOpen}
         lines={lines}
         note={note}
+        customerName={selectedCustomer?.name ?? null}
+        hasCustomer={customerId != null}
         saving={saving}
         onSave={saveSale}
       />
