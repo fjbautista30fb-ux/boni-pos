@@ -1,4 +1,5 @@
 import { getStockStatus, type StockStatus } from "@/lib/stock-status";
+import type { Expense } from "@/types/expense";
 import type { Product } from "@/types/product";
 import type { TransactionWithItems } from "@/types/transaction";
 
@@ -30,6 +31,8 @@ export type SellerDashboardMetrics = {
   todayCashCollected: number;
   receivables: number;
   receivablesCount: number;
+  todayExpenses: number;
+  todayExpensesCount: number;
   stockAlerts: StockAlertItem[];
   topProducts: TopProductItem[];
   dailySales: DailySalesPoint[];
@@ -153,6 +156,7 @@ function collectStockAlerts(products: Product[]): StockAlertItem[] {
 export function computeSellerDashboardMetrics(
   products: Product[],
   sales: TransactionWithItems[],
+  expenses: Expense[] = [],
 ): SellerDashboardMetrics {
   const todaySalesList = filterSalesByToday(sales);
 
@@ -183,6 +187,16 @@ export function computeSellerDashboardMetrics(
     receivablesCount += 1;
   }
 
+  const today = todayInputValue();
+  let todayExpenses = 0;
+  let todayExpensesCount = 0;
+
+  for (const expense of expenses) {
+    if (expense.expense_date !== today) continue;
+    todayExpenses += Number(expense.amount);
+    todayExpensesCount += 1;
+  }
+
   return {
     todaySales,
     todayProfit,
@@ -190,6 +204,8 @@ export function computeSellerDashboardMetrics(
     todayCashCollected,
     receivables,
     receivablesCount,
+    todayExpenses,
+    todayExpensesCount,
     stockAlerts: collectStockAlerts(products),
     topProducts: summarizeTopProducts(todaySalesList),
     dailySales: buildDailySales(sales),

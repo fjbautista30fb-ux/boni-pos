@@ -1,5 +1,6 @@
 import { SellerCatalogQrAction } from "@/components/catalog/seller-catalog-qr";
 import { DailySalesChart } from "@/components/dashboard/daily-sales-chart";
+import { ExpensesCard } from "@/components/dashboard/expenses-card";
 import { ReceivablesCard } from "@/components/dashboard/receivables-card";
 import { StockAlertsCard } from "@/components/dashboard/stock-alerts-card";
 import { TodayKpiCards } from "@/components/dashboard/today-kpi-cards";
@@ -35,10 +36,16 @@ export function SellerDashboard({
             todayCashCollected={metrics.todayCashCollected}
           />
 
-          <ReceivablesCard
-            receivables={metrics.receivables}
-            receivablesCount={metrics.receivablesCount}
-          />
+          <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2">
+            <ReceivablesCard
+              receivables={metrics.receivables}
+              receivablesCount={metrics.receivablesCount}
+            />
+            <ExpensesCard
+              todayExpenses={metrics.todayExpenses}
+              todayExpensesCount={metrics.todayExpensesCount}
+            />
+          </div>
 
           <DailySalesChart data={metrics.dailySales} />
 

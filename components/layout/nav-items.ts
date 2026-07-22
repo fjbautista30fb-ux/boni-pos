@@ -5,6 +5,7 @@ import {
   ShoppingCartIcon,
   StoreIcon,
   UsersIcon,
+  WalletIcon,
 } from "lucide-react";
 
 export type AppRole = "admin" | "seller";
@@ -53,6 +54,11 @@ export const sellerNav: NavItem[] = [
     title: "Customers",
     url: "/seller/customers",
     icon: UsersIcon,
+  },
+  {
+    title: "Expenses",
+    url: "/seller/expenses",
+    icon: WalletIcon,
   },
   {
     title: "POS",
