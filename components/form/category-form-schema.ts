@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { DEFAULT_CATEGORY_ICON } from "@/lib/category-icons";
-
 export const categoryFormSchema = z.object({
   name: z
     .string()
@@ -17,8 +15,7 @@ export const categoryFormSchema = z.object({
     .string()
     .trim()
     .min(1, "Icon is required")
-    .max(80, "Icon name is too long")
-    .default(DEFAULT_CATEGORY_ICON),
+    .max(80, "Icon name is too long"),
   store_id: z.union([z.string().min(1, "Store is required"), z.number()]),
 });
 
