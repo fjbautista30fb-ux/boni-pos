@@ -8,4 +8,6 @@ export type Product = {
   stock_qty: number;
   threshold: number | null;
   store_id: string | number;
+  category_id: string | number | null;
+  is_active: boolean;
 };

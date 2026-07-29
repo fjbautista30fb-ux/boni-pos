@@ -28,8 +28,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createProductsBulk } from "@/server/products/create-products-bulk";
+import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
 import type { Store } from "@/types/store";
+
+const NONE_CATEGORY = "__none__";
 
 type ProductRowState = {
   id: string;
@@ -39,6 +42,7 @@ type ProductRowState = {
   price: string;
   stock_qty: string;
   threshold: string;
+  category_id: string;
   note: string;
 };
 
@@ -60,6 +64,7 @@ function createEmptyRow(): ProductRowState {
     price: "",
     stock_qty: "",
     threshold: "",
+    category_id: "",
     note: "",
   };
 }
@@ -76,7 +81,8 @@ function isRowBlank(row: ProductRowState): boolean {
     row.cost.trim() === "" &&
     row.price.trim() === "" &&
     row.stock_qty.trim() === "" &&
-    row.threshold.trim() === ""
+    row.threshold.trim() === "" &&
+    row.category_id.trim() === ""
   );
 }
 
@@ -88,16 +94,19 @@ function parseRowInput(row: ProductRowState) {
     price: row.price.trim() === "" ? 0 : Number(row.price),
     stock_qty: row.stock_qty.trim() === "" ? 0 : Number(row.stock_qty),
     threshold: row.threshold.trim() === "" ? undefined : Number(row.threshold),
+    category_id: row.category_id.trim() ? row.category_id.trim() : undefined,
     note: row.note.trim() ? row.note.trim() : undefined,
   };
 }
 
 export function BulkProductForm({
   stores,
+  categories = [],
   lockedStoreId,
   onSuccess,
 }: {
   stores: Store[];
+  categories?: Category[];
   lockedStoreId?: string | number;
   onSuccess?: (products: Product[]) => void;
 }) {
@@ -118,6 +127,22 @@ export function BulkProductForm({
         label: store.store_name,
       })),
     [stores],
+  );
+
+  const effectiveStoreId = isStoreLocked ? String(lockedStoreId) : storeId;
+
+  const categoryItems = useMemo(() => {
+    return categories
+      .filter((category) => String(category.store_id) === effectiveStoreId)
+      .map((category) => ({
+        value: String(category.id),
+        label: category.name,
+      }));
+  }, [categories, effectiveStoreId]);
+
+  const categorySelectItems = useMemo(
+    () => [{ value: NONE_CATEGORY, label: "None" }, ...categoryItems],
+    [categoryItems],
   );
 
   function updateRow(id: string, patch: Partial<ProductRowState>) {
@@ -152,7 +177,6 @@ export function BulkProductForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
 
-    const effectiveStoreId = isStoreLocked ? lockedStoreId! : storeId;
     if (!isStoreLocked && (effectiveStoreId === "" || effectiveStoreId === undefined)) {
       toast.error("Select a store to continue");
       return;
@@ -229,7 +253,12 @@ export function BulkProductForm({
           <Select
             value={storeId === "" ? null : storeId}
             onValueChange={(value) => {
-              if (value != null) setStoreId(value);
+              if (value != null) {
+                setStoreId(value);
+                setRows((current) =>
+                  current.map((row) => ({ ...row, category_id: "" })),
+                );
+              }
             }}
             items={storeItems}
             modal={false}
@@ -254,6 +283,7 @@ export function BulkProductForm({
             <TableRow>
               <TableHead className="w-28">SKU</TableHead>
               <TableHead className="min-w-40">Name</TableHead>
+              <TableHead className="min-w-36">Category</TableHead>
               <TableHead className="w-24">Cost</TableHead>
               <TableHead className="w-24">Price</TableHead>
               <TableHead className="w-20">Stock</TableHead>
@@ -291,6 +321,36 @@ export function BulkProductForm({
                       aria-invalid={Boolean(errors?.name)}
                       className="h-8"
                     />
+                  </TableCell>
+                  <TableCell className="p-1.5">
+                    <Select
+                      value={
+                        row.category_id === "" ? NONE_CATEGORY : row.category_id
+                      }
+                      onValueChange={(value) => {
+                        if (value == null) return;
+                        updateRow(row.id, {
+                          category_id: value === NONE_CATEGORY ? "" : value,
+                        });
+                      }}
+                      items={categorySelectItems}
+                      modal={false}
+                    >
+                      <SelectTrigger
+                        className="h-8 w-full"
+                        aria-label="Category"
+                        aria-invalid={Boolean(errors?.category_id)}
+                      >
+                        <SelectValue placeholder="Category" />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        {categorySelectItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </TableCell>
                   <TableCell className="p-1.5">
                     <Input

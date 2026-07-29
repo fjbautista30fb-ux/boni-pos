@@ -19,7 +19,17 @@ export const productFormSchema = z.object({
     .int("Threshold must be a whole number")
     .min(0, "Threshold must be 0 or greater")
     .optional(),
+  category_id: z
+    .union([z.string(), z.number(), z.literal(""), z.null()])
+    .optional(),
   store_id: z.union([z.string().min(1, "Store is required"), z.number()]),
 });
 
 export type ProductFormValues = z.infer<typeof productFormSchema>;
+
+export function normalizeCategoryId(
+  value: ProductFormValues["category_id"],
+): string | number | null {
+  if (value === undefined || value === null || value === "") return null;
+  return value;
+}

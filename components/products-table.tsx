@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { PackageIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import type { CategorySelection } from "@/components/inventory/category-rail";
 import { ConfirmDialog } from "@/components/management/confirm-dialog";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Button } from "@/components/ui/button";
@@ -30,8 +31,8 @@ import {
   STOCK_STATUS_LABEL,
   type StockStatus,
 } from "@/lib/stock-status";
-import { deleteProduct } from "@/server/products/delete-product";
-import { deleteProductsBulk } from "@/server/products/delete-products-bulk";
+import { cn } from "@/lib/utils";
+import { deactivateProductsBulk } from "@/server/products/deactivate-products-bulk";
 import type { Product } from "@/types/product";
 import type { Store } from "@/types/store";
 
@@ -84,34 +85,46 @@ function matchesStockStatus(
   return getStockStatus(product.stock_qty, product.threshold) === filter;
 }
 
+function matchesCategory(
+  product: Product,
+  filter: CategorySelection,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "uncategorized") {
+    return product.category_id == null;
+  }
+  return String(product.category_id) === filter;
+}
+
 export function ProductsTable({
   products,
   stores,
+  categoryFilter = "all",
   onEdit,
   onRestock,
-  onProductDeleted,
+  onProductsDeactivated,
   selectedIds,
   onSelectedIdsChange,
   onBulkRestock,
+  className,
 }: {
   products: Product[];
   stores: Store[];
+  categoryFilter?: CategorySelection;
   onEdit?: (product: Product) => void;
   onRestock?: (product: Product) => void;
-  onProductDeleted?: (id: Product["id"]) => void;
+  onProductsDeactivated?: (ids: (string | number)[]) => void;
   selectedIds?: Set<string>;
   onSelectedIdsChange?: (ids: Set<string>) => void;
   onBulkRestock?: (products: Product[]) => void;
+  className?: string;
 }) {
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [nameSort, setNameSort] = useState<NameSort>("name-asc");
   const [stockFilter, setStockFilter] = useState<StockStatusFilter>("all");
-  const [view, setView] = useState<InventoryView>("table");
-  const [pendingId, setPendingId] = useState<Product["id"] | null>(null);
-  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
-  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
-  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [view, setView] = useState<InventoryView>("card");
+  const [bulkRemoveConfirmOpen, setBulkRemoveConfirmOpen] = useState(false);
 
   const selection = selectedIds ?? new Set<string>();
 
@@ -127,6 +140,7 @@ export function ProductsTable({
 
   const filteredProducts = useMemo(() => {
     const filtered = products.filter((product) => {
+      if (!matchesCategory(product, categoryFilter)) return false;
       if (!matchesStockStatus(product, stockFilter)) return false;
       if (!query) return true;
       const storeName =
@@ -136,7 +150,7 @@ export function ProductsTable({
     });
 
     return sortByName(filtered, nameSort);
-  }, [products, query, storeNameById, nameSort, stockFilter]);
+  }, [products, query, storeNameById, nameSort, stockFilter, categoryFilter]);
 
   const selectedProducts = useMemo(
     () => products.filter((product) => selection.has(String(product.id))),
@@ -177,72 +191,38 @@ export function ProductsTable({
     onSelectedIdsChange?.(new Set());
   }
 
-  async function confirmBulkDelete() {
+  async function confirmBulkRemove() {
     if (selectedProducts.length === 0) return;
 
-    setIsBulkDeleting(true);
-    const result = await deleteProductsBulk({
+    const result = await deactivateProductsBulk({
       ids: selectedProducts.map((product) => product.id),
     });
-    setIsBulkDeleting(false);
 
     if (!result.success) {
-      toast.error("Could not delete products", {
+      toast.error("Could not remove products", {
         description: result.error,
       });
       return;
     }
 
     toast.success(
-      `Deleted ${result.data.length} product${result.data.length === 1 ? "" : "s"}`,
+      `Removed ${result.data.length} product${result.data.length === 1 ? "" : "s"}`,
     );
-
-    if (result.errors?.length) {
-      toast.warning("Some products failed to delete", {
-        description: result.errors.join(" · "),
-      });
-    }
-
-    for (const id of result.data) {
-      onProductDeleted?.(id);
-    }
+    onProductsDeactivated?.(result.data);
     clearSelection();
-  }
-
-  async function confirmDelete() {
-    if (!productToDelete) return;
-
-    const row = productToDelete;
-    setPendingId(row.id);
-
-    const result = await deleteProduct({ id: row.id });
-
-    setPendingId(null);
-
-    if (!result.success) {
-      toast.error("Could not delete product", {
-        description: result.error,
-      });
-      return;
-    }
-
-    toast.success("Product deleted", {
-      description: row.name,
-    });
-    onProductDeleted?.(row.id);
   }
 
   const emptyMessage =
     products.length === 0
       ? "No inventory items found."
-      : stockFilter !== "all" || search.trim()
+      : categoryFilter !== "all" || stockFilter !== "all" || search.trim()
         ? "No inventory items match your filters."
         : "No inventory items found.";
   const showEmpty = products.length === 0 || filteredProducts.length === 0;
 
   return (
     <>
-      <div className="flex flex-col gap-4 px-4 lg:px-6">
+      <div className={cn("flex flex-col gap-4 px-4 lg:px-6", className)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-0 flex-1 max-w-md">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -325,10 +305,9 @@ export function ProductsTable({
                 variant="destructive"
                 size="sm"
                 className="h-7 px-2 text-xs"
-                disabled={isBulkDeleting}
-                onClick={() => setBulkDeleteConfirmOpen(true)}
+                onClick={() => setBulkRemoveConfirmOpen(true)}
               >
-                Delete
+                Remove
               </Button>
             </div>
           </div>
@@ -339,51 +318,45 @@ export function ProductsTable({
             {emptyMessage}
           </p>
         ) : view === "card" ? (
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-7">
             {filteredProducts.map((product) => {
               const storeName =
                 storeNameById.get(String(product.store_id)) ??
                 String(product.store_id);
-              const isDeleting = pendingId === product.id;
 
               return (
                 <Card
                   key={product.id}
                   size="sm"
-                  className="gap-0 py-0 [--card-spacing:--spacing(2.5)]"
+                  className="gap-0 py-0 [--card-spacing:--spacing(1.5)] sm:[--card-spacing:--spacing(2.5)]"
                 >
-                  <div className="flex aspect-[5/3] items-center justify-center bg-muted sm:aspect-[4/3]">
+                  <div className="flex aspect-square items-center justify-center bg-muted sm:aspect-4/3">
                     <PackageIcon
-                      className="size-5 text-muted-foreground/50 sm:size-6"
+                      className="size-4 text-muted-foreground/50 sm:size-6"
                       aria-hidden
                     />
                     <span className="sr-only">Product image placeholder</span>
                   </div>
 
-                  <CardHeader className="gap-0.5 pt-2">
-                    <CardTitle className="line-clamp-1 text-sm font-semibold leading-snug normal-case tracking-normal">
+                  <CardHeader className="gap-0 pt-1.5 sm:gap-0.5 sm:pt-2">
+                    <CardTitle className="line-clamp-1 text-[11px] font-semibold leading-snug normal-case tracking-normal sm:text-sm">
                       {product.name}
                     </CardTitle>
-                    <CardDescription className="line-clamp-1 text-[11px]">
+                    <CardDescription className="hidden line-clamp-1 text-[11px] sm:block">
                       {[product.sku, storeName].filter(Boolean).join(" · ")}
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="space-y-1.5 pb-2">
-                    {product.description ? (
-                      <p className="line-clamp-1 text-[11px] text-muted-foreground">
-                        {product.description}
-                      </p>
-                    ) : null}
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="text-sm font-semibold tabular-nums">
+                  <CardContent className="space-y-1 pb-1.5 sm:space-y-1.5 sm:pb-2">
+                    <div className="flex items-baseline justify-between gap-1 sm:gap-2">
+                      <p className="text-xs font-semibold tabular-nums sm:text-sm">
                         {formatMoney(product.price)}
                       </p>
-                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                      <p className="text-[10px] text-muted-foreground tabular-nums sm:text-[11px]">
                         Qty {product.stock_qty}
                       </p>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="hidden items-center justify-between gap-2 sm:flex">
                       <p className="text-[11px] text-muted-foreground tabular-nums">
                         Cost: {formatMoney(product.cost)}
                       </p>
@@ -392,40 +365,35 @@ export function ProductsTable({
                         threshold={product.threshold}
                       />
                     </div>
+                    <div className="sm:hidden">
+                      <StockStatusBadge
+                        stockQty={product.stock_qty}
+                        threshold={product.threshold}
+                      />
+                    </div>
                   </CardContent>
 
-                  <CardFooter className="flex-col items-stretch gap-1.5 border-t py-2">
+                  <CardFooter className="flex-col items-stretch gap-1 border-t py-1.5 sm:gap-1.5 sm:py-2">
                     {onRestock ? (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 w-full px-2 text-[11px]"
+                        className="h-6 w-full px-1.5 text-[10px] sm:h-7 sm:px-2 sm:text-[11px]"
                         onClick={() => onRestock(product)}
                       >
                         Restock
                       </Button>
                     ) : null}
-                    <div className="flex gap-1.5">
-                      {onEdit ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 min-w-0 flex-1 px-2 text-[11px]"
-                          onClick={() => onEdit(product)}
-                        >
-                          Edit
-                        </Button>
-                      ) : null}
+                    {onEdit ? (
                       <Button
-                        variant="destructive"
+                        variant="outline"
                         size="sm"
-                        className="h-7 min-w-0 flex-1 px-2 text-[11px]"
-                        disabled={isDeleting}
-                        onClick={() => setProductToDelete(product)}
+                        className="h-6 w-full px-1.5 text-[10px] sm:h-7 sm:px-2 sm:text-[11px]"
+                        onClick={() => onEdit(product)}
                       >
-                        {isDeleting ? "..." : "Delete"}
+                        Edit
                       </Button>
-                    </div>
+                    ) : null}
                   </CardFooter>
                 </Card>
               );
@@ -471,7 +439,6 @@ export function ProductsTable({
                 const storeName =
                   storeNameById.get(String(product.store_id)) ??
                   String(product.store_id);
-                const isDeleting = pendingId === product.id;
 
                 return (
                   <TableRow key={product.id}>
@@ -545,15 +512,6 @@ export function ProductsTable({
                             Edit
                           </Button>
                         ) : null}
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isDeleting}
-                          onClick={() => setProductToDelete(product)}
-                        >
-                          {isDeleting ? "..." : "Delete"}
-                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -565,25 +523,13 @@ export function ProductsTable({
       </div>
 
       <ConfirmDialog
-        open={Boolean(productToDelete)}
-        onOpenChange={(open) => {
-          if (!open) setProductToDelete(null);
-        }}
-        title="Delete product?"
-        description={`Permanently delete "${productToDelete?.name ?? ""}"? This cannot be undone.`}
-        confirmLabel="Delete"
+        open={bulkRemoveConfirmOpen}
+        onOpenChange={setBulkRemoveConfirmOpen}
+        title="Remove selected products?"
+        description={`Deactivate ${selectedProducts.length} product${selectedProducts.length === 1 ? "" : "s"}? They will be hidden from inventory and POS. This can be reversed later in the database.`}
+        confirmLabel="Remove"
         destructive
-        onConfirm={confirmDelete}
-      />
-
-      <ConfirmDialog
-        open={bulkDeleteConfirmOpen}
-        onOpenChange={setBulkDeleteConfirmOpen}
-        title="Delete selected products?"
-        description={`Permanently delete ${selectedProducts.length} product${selectedProducts.length === 1 ? "" : "s"}? This cannot be undone.`}
-        confirmLabel="Delete"
-        destructive
-        onConfirm={confirmBulkDelete}
+        onConfirm={confirmBulkRemove}
       />
     </>
   );

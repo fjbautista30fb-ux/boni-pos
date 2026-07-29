@@ -3,13 +3,16 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { productFormSchema } from "@/components/form/product-form-schema";
+import {
+  normalizeCategoryId,
+  productFormSchema,
+} from "@/components/form/product-form-schema";
 import { getSessionProfile } from "@/lib/auth/session";
 import type { ProductActionResult } from "@/server/products/types";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
 
 const updateProductSchema = productFormSchema.extend({
   id: z.union([z.string().min(1), z.number()]),
@@ -24,6 +27,7 @@ export async function updateProduct(input: {
   price: number;
   stock_qty: number;
   threshold?: number;
+  category_id?: string | number | null;
   store_id: string | number;
 }): Promise<ProductActionResult> {
   const parsed = updateProductSchema.safeParse(input);
@@ -64,6 +68,7 @@ export async function updateProduct(input: {
       stock_qty: parsed.data.stock_qty,
       threshold:
         parsed.data.threshold === undefined ? null : parsed.data.threshold,
+      category_id: normalizeCategoryId(parsed.data.category_id),
       store_id: storeId,
     })
     .eq("id", parsed.data.id);

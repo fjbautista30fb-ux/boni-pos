@@ -46,6 +46,11 @@ export const sellerNav: NavItem[] = [
     icon: LayoutDashboardIcon,
   },
   {
+    title: "POS",
+    url: "/seller/pos",
+    icon: ShoppingCartIcon,
+  },
+  {
     title: "Inventory",
     url: "/seller/products",
     icon: PackageIcon,
@@ -59,11 +64,6 @@ export const sellerNav: NavItem[] = [
     title: "Expenses",
     url: "/seller/expenses",
     icon: WalletIcon,
-  },
-  {
-    title: "POS",
-    url: "/seller/pos",
-    icon: ShoppingCartIcon,
   },
 ];
 

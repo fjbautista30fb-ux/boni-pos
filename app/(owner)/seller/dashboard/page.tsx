@@ -28,7 +28,7 @@ export default async function Page() {
       .select("id, store_name")
       .eq("id", storeId)
       .maybeSingle(),
-    supabase.from("product").select().eq("store_id", storeId),
+    supabase.from("product").select().eq("store_id", storeId).eq("is_active", true),
     supabase
       .from("transaction")
       .select(TRANSACTION_WITH_ITEMS_SELECT)

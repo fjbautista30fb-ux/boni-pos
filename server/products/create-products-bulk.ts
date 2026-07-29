@@ -2,13 +2,16 @@
 
 import { cookies } from "next/headers";
 
-import { bulkProductFormSchema } from "@/components/form/bulk-product-form-schema";
+import {
+  bulkProductFormSchema,
+  normalizeBulkCategoryId,
+} from "@/components/form/bulk-product-form-schema";
 import { getSessionProfile } from "@/lib/auth/session";
 import type { ProductBulkCreateResult } from "@/server/products/types";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
 
 export async function createProductsBulk(input: {
   store_id: string | number;
@@ -19,6 +22,7 @@ export async function createProductsBulk(input: {
     price: number;
     stock_qty: number;
     threshold?: number;
+    category_id?: string | number | null;
     note?: string;
   }[];
 }): Promise<ProductBulkCreateResult> {
@@ -60,7 +64,9 @@ export async function createProductsBulk(input: {
         price: row.price,
         stock_qty: row.stock_qty,
         threshold: row.threshold === undefined ? null : row.threshold,
+        category_id: normalizeBulkCategoryId(row.category_id),
         store_id: storeId,
+        is_active: true,
       })),
     )
     .select(PRODUCT_SELECT);

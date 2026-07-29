@@ -14,3 +14,4 @@ create table if not exists product (
 -- If product already exists, run these instead:
 -- alter table product alter column sku drop not null;
 -- alter table product add column if not exists threshold integer;
+-- alter table product add column if not exists is_active boolean not null default true;

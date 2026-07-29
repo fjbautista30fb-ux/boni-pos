@@ -12,7 +12,8 @@ export async function fetchStoreProducts(
   const { data, error } = await supabase
     .from("product")
     .select()
-    .eq("store_id", storeId);
+    .eq("store_id", storeId)
+    .eq("is_active", true);
 
   if (error) {
     throw new Error(error.message);

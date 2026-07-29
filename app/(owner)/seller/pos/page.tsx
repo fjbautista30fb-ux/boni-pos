@@ -18,7 +18,7 @@ export default async function Page() {
 
   const [{ data: product }, { data: transactions }, customers] =
     await Promise.all([
-      supabase.from("product").select().eq("store_id", storeId),
+      supabase.from("product").select().eq("store_id", storeId).eq("is_active", true),
       supabase
         .from("transaction")
         .select(TRANSACTION_WITH_ITEMS_SELECT)

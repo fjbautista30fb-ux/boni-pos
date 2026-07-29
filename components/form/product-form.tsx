@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
@@ -24,8 +24,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { createProduct } from "@/server/products/create-product";
 import { updateProduct } from "@/server/products/update-product";
+import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
 import type { Store } from "@/types/store";
+
+const NONE_CATEGORY = "__none__";
 
 function emptyValues(storeId?: string | number): ProductFormValues {
   return {
@@ -36,6 +39,7 @@ function emptyValues(storeId?: string | number): ProductFormValues {
     price: 0,
     stock_qty: 0,
     threshold: undefined,
+    category_id: "",
     store_id: storeId === undefined || storeId === "" ? "" : String(storeId),
   };
 }
@@ -52,6 +56,10 @@ function productToValues(product: Product): ProductFormValues {
       product.threshold === null || product.threshold === undefined
         ? undefined
         : Number(product.threshold),
+    category_id:
+      product.category_id === null || product.category_id === undefined
+        ? ""
+        : String(product.category_id),
     store_id: String(product.store_id),
   };
 }
@@ -59,11 +67,13 @@ function productToValues(product: Product): ProductFormValues {
 export function ProductForm({
   product,
   stores,
+  categories = [],
   lockedStoreId,
   onSuccess,
 }: {
   product?: Product | null;
   stores: Store[];
+  categories?: Category[];
   lockedStoreId?: string | number;
   onSuccess?: (product: Product) => void;
 }) {
@@ -92,6 +102,7 @@ export function ProductForm({
     handleSubmit,
     reset,
     control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -100,11 +111,46 @@ export function ProductForm({
       : emptyValues(defaultStoreId),
   });
 
+  const selectedStoreId = useWatch({ control, name: "store_id" });
+  const selectedCategoryId = useWatch({ control, name: "category_id" });
+
+  const categoryItems = useMemo(() => {
+    const storeKey = String(selectedStoreId || defaultStoreId || "");
+    return categories
+      .filter((category) => String(category.store_id) === storeKey)
+      .map((category) => ({
+        value: String(category.id),
+        label: category.name,
+      }));
+  }, [categories, selectedStoreId, defaultStoreId]);
+
+  const categorySelectItems = useMemo(
+    () => [{ value: NONE_CATEGORY, label: "No category" }, ...categoryItems],
+    [categoryItems],
+  );
+
   useEffect(() => {
     reset(
       product ? productToValues(product) : emptyValues(defaultStoreId),
     );
   }, [product, defaultStoreId, reset]);
+
+  useEffect(() => {
+    if (
+      selectedCategoryId === "" ||
+      selectedCategoryId === null ||
+      selectedCategoryId === undefined
+    ) {
+      return;
+    }
+
+    const stillValid = categoryItems.some(
+      (item) => item.value === String(selectedCategoryId),
+    );
+    if (!stillValid) {
+      setValue("category_id", "");
+    }
+  }, [categoryItems, selectedCategoryId, setValue]);
 
   async function onSubmit(values: ProductFormValues) {
     const payload: ProductFormValues = isStoreLocked
@@ -199,6 +245,56 @@ export function ProductForm({
           {errors.description ? (
             <p className="text-sm text-destructive">
               {errors.description.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="category_id">Category</Label>
+          <Controller
+            name="category_id"
+            control={control}
+            render={({ field }) => (
+              <Select
+                value={
+                  field.value === "" ||
+                  field.value === null ||
+                  field.value === undefined
+                    ? NONE_CATEGORY
+                    : String(field.value)
+                }
+                onValueChange={(value) => {
+                  if (value == null) return;
+                  field.onChange(value === NONE_CATEGORY ? "" : value);
+                }}
+                items={categorySelectItems}
+                modal={false}
+              >
+                <SelectTrigger
+                  id="category_id"
+                  className="w-full"
+                  aria-invalid={Boolean(errors.category_id)}
+                >
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {categorySelectItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          {errors.category_id ? (
+            <p className="text-sm text-destructive">
+              {String(errors.category_id.message)}
+            </p>
+          ) : null}
+          {categoryItems.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No categories yet — add one from the category rail.
             </p>
           ) : null}
         </div>

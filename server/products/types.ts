@@ -23,3 +23,7 @@ export type ProductBulkCreateResult =
 export type ProductBulkDeleteResult =
   | { success: true; data: (string | number)[]; errors?: string[] }
   | { success: false; error: string };
+
+export type ProductBulkDeactivateResult =
+  | { success: true; data: (string | number)[] }
+  | { success: false; error: string };

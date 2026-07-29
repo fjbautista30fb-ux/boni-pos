@@ -41,7 +41,8 @@ export async function fetchPublicCatalog(
   const { data: products, error: productsError } = await supabase
     .from("product")
     .select("id, name, description, price, stock_qty, threshold")
-    .eq("store_id", storeRow.id);
+    .eq("store_id", storeRow.id)
+    .eq("is_active", true);
 
   if (productsError) {
     throw new Error(productsError.message);

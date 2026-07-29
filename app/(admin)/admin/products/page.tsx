@@ -1,7 +1,6 @@
-import { queryStockMovements } from "@/lib/queries/stock-movements";
 import { ProductManagementPage } from "@/components/management/product-management-page";
+import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
-import type { StockMovementListItem } from "@/types/stock-movement";
 import type { Store } from "@/types/store";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
@@ -10,16 +9,22 @@ export default async function Page() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const [{ data: product }, { data: store }, movements] = await Promise.all([
-    supabase.from("product").select(),
-    supabase.from("store").select(),
-    queryStockMovements(supabase).catch(() => [] as StockMovementListItem[]),
-  ]);
+  const [{ data: product }, { data: store }, { data: categories }] =
+    await Promise.all([
+      supabase.from("product").select().eq("is_active", true),
+      supabase.from("store").select(),
+      supabase
+        .from("category")
+        .select()
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+    ]);
 
   return (
     <ProductManagementPage
       initialProducts={(product ?? []) as Product[]}
-      initialMovements={movements}
+      initialCategories={(categories ?? []) as Category[]}
       stores={(store ?? []) as Store[]}
     />
   );

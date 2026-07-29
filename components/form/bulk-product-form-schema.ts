@@ -18,6 +18,9 @@ export const bulkProductRowSchema = z.object({
     .int("Threshold must be a whole number")
     .min(0, "Threshold must be 0 or greater")
     .optional(),
+  category_id: z
+    .union([z.string(), z.number(), z.literal(""), z.null()])
+    .optional(),
   note: z.string().trim().max(1000, "Note is too long").optional(),
 });
 
@@ -30,3 +33,10 @@ export const bulkProductFormSchema = z.object({
 
 export type BulkProductRowValues = z.infer<typeof bulkProductRowSchema>;
 export type BulkProductFormValues = z.infer<typeof bulkProductFormSchema>;
+
+export function normalizeBulkCategoryId(
+  value: BulkProductRowValues["category_id"],
+): string | number | null {
+  if (value === undefined || value === null || value === "") return null;
+  return value;
+}
