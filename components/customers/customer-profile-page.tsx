@@ -4,9 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { AddPaymentForm } from "@/components/form/add-payment-form";
 import { CustomerForm } from "@/components/form/customer-form";
+import { ConfirmDialog } from "@/components/management/confirm-dialog";
 import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { sumCustomerUtang } from "@/lib/customers/utang";
 import { cn } from "@/lib/utils";
+import { voidPayment } from "@/server/customers/void-payment";
 import type {
   Customer,
   CustomerPayment,
@@ -62,6 +65,8 @@ export function CustomerProfilePage({
   const [customer, setCustomer] = useState(initialCustomer);
   const [editOpen, setEditOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentToDelete, setPaymentToDelete] =
+    useState<CustomerPayment | null>(null);
 
   const totalUtang = useMemo(
     () => sumCustomerUtang(initialSales),
@@ -75,6 +80,25 @@ export function CustomerProfilePage({
 
   function handlePaymentSuccess() {
     setPaymentOpen(false);
+    router.refresh();
+  }
+
+  async function confirmDeletePayment() {
+    if (!paymentToDelete) return;
+
+    const result = await voidPayment({ payment_id: paymentToDelete.id });
+
+    if (!result.success) {
+      toast.error("Could not delete payment", {
+        description: result.error,
+      });
+      return;
+    }
+
+    toast.success("Payment deleted", {
+      description: `Restored ${formatMoney(result.data.amount)} to utang`,
+    });
+    setPaymentToDelete(null);
     router.refresh();
   }
 
@@ -97,12 +121,8 @@ export function CustomerProfilePage({
             <PageHeader
               title={customer.name}
               description={
-                [
-                  customer.phone,
-                  customer.note,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "Customer profile"
+                [customer.phone, customer.note].filter(Boolean).join(" · ") ||
+                "Customer profile"
               }
               className="px-0 lg:px-0"
               action={
@@ -177,7 +197,9 @@ export function CustomerProfilePage({
                   initialSales.map((sale) => (
                     <TableRow key={sale.id}>
                       <TableCell className="text-muted-foreground">
-                        <span className="block">{formatDate(sale.created_at)}</span>
+                        <span className="block">
+                          {formatDate(sale.created_at)}
+                        </span>
                         <span className="mt-0.5 block text-xs tabular-nums sm:hidden">
                           Paid {formatMoney(sale.amount_paid)}
                         </span>
@@ -212,13 +234,16 @@ export function CustomerProfilePage({
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="w-28 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {initialPayments.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={2}
+                      colSpan={3}
                       className="h-24 text-center text-muted-foreground"
                     >
                       No repayments recorded yet.
@@ -232,6 +257,22 @@ export function CustomerProfilePage({
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
                         {formatMoney(payment.amount)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {payment.can_undo ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setPaymentToDelete(payment)}
+                          >
+                            Delete
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))
@@ -263,6 +304,22 @@ export function CustomerProfilePage({
           onSuccess={handlePaymentSuccess}
         />
       </ManagementModal>
+
+      <ConfirmDialog
+        open={paymentToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPaymentToDelete(null);
+        }}
+        title="Delete payment?"
+        description={
+          paymentToDelete
+            ? `Delete payment of ${formatMoney(paymentToDelete.amount)}? Utang will be restored on the sales this payment settled.`
+            : null
+        }
+        confirmLabel="Delete payment"
+        destructive
+        onConfirm={confirmDeletePayment}
+      />
     </div>
   );
 }

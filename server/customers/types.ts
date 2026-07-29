@@ -14,3 +14,10 @@ export type CollectPaymentResult =
       };
     }
   | { success: false; error: string };
+
+export type VoidPaymentResult =
+  | {
+      success: true;
+      data: { id: string | number; amount: number };
+    }
+  | { success: false; error: string };

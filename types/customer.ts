@@ -18,6 +18,7 @@ export type CustomerPayment = {
   store_id: string | number;
   amount: number;
   created_at: string;
+  can_undo: boolean;
 };
 
 export type CustomerSaleSummary = {
