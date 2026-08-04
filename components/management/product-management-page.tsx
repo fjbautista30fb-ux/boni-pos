@@ -9,11 +9,9 @@ import {
 } from "lucide-react";
 
 import { BulkProductForm } from "@/components/form/bulk-product-form";
-import { BulkRestockForm } from "@/components/form/bulk-restock-form";
 import { CategoryForm } from "@/components/form/category-form";
 import { ImportProductsCsvForm } from "@/components/form/import-products-csv-form";
 import { ProductForm } from "@/components/form/product-form";
-import { RestockForm } from "@/components/form/restock-form";
 import {
   CategoryRail,
   type CategorySelection,
@@ -46,13 +44,6 @@ export function ProductManagementPage({
 }) {
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [restockingProduct, setRestockingProduct] = useState<Product | null>(
-    null,
-  );
-  const [bulkRestockOpen, setBulkRestockOpen] = useState(false);
-  const [bulkRestockPreselect, setBulkRestockPreselect] = useState<Product[]>(
-    [],
-  );
   const [bulkAddOpen, setBulkAddOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
@@ -74,12 +65,6 @@ export function ProductManagementPage({
     }
   }
 
-  function handleRestockOpenChange(nextOpen: boolean) {
-    if (!nextOpen) {
-      setRestockingProduct(null);
-    }
-  }
-
   function handleAdd() {
     setEditingProduct(null);
     setOpen(true);
@@ -88,17 +73,6 @@ export function ProductManagementPage({
   function handleEdit(product: Product) {
     setEditingProduct(product);
     setOpen(true);
-  }
-
-  function handleRestock(product: Product) {
-    setRestockingProduct(product);
-  }
-
-  function mergeProducts(updated: Product[]) {
-    setProducts((current) => {
-      const byId = new Map(updated.map((item) => [String(item.id), item]));
-      return current.map((item) => byId.get(String(item.id)) ?? item);
-    });
   }
 
   function handleProductSaved(product: Product) {
@@ -112,23 +86,6 @@ export function ProductManagementPage({
       return [product, ...current];
     });
     handleOpenChange(false);
-    setRestockingProduct(null);
-  }
-
-  function handleRestockSuccess(product: Product) {
-    handleProductSaved(product);
-  }
-
-  function handleBulkRestockRequest(selected: Product[]) {
-    setBulkRestockPreselect(selected);
-    setBulkRestockOpen(true);
-  }
-
-  function handleBulkRestockSuccess(updated: Product[]) {
-    mergeProducts(updated);
-    setBulkRestockOpen(false);
-    setBulkRestockPreselect([]);
-    setSelectedProductIds(new Set());
   }
 
   function handleBulkAddSuccess(created: Product[]) {
@@ -148,12 +105,9 @@ export function ProductManagementPage({
   function handleCategorySaved(category: Category) {
     setCategories((current) => {
       const next = [...current, category];
-      next.sort((a, b) => {
-        if (a.sort_order !== b.sort_order) {
-          return a.sort_order - b.sort_order;
-        }
-        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-      });
+      next.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      );
       return next;
     });
     setCategoryAddOpen(false);
@@ -231,11 +185,9 @@ export function ProductManagementPage({
                 stores={stores}
                 categoryFilter={selectedCategoryId}
                 onEdit={handleEdit}
-                onRestock={handleRestock}
                 onProductsDeactivated={handleProductsDeactivated}
                 selectedIds={selectedProductIds}
                 onSelectedIdsChange={setSelectedProductIds}
-                onBulkRestock={handleBulkRestockRequest}
                 className="px-0 lg:px-0"
               />
             </div>
@@ -280,34 +232,10 @@ export function ProductManagementPage({
           categories={categories}
           lockedStoreId={lockedStoreId}
           onSuccess={handleProductSaved}
-        />
-      </ManagementModal>
-
-      <ManagementModal
-        open={Boolean(restockingProduct)}
-        onOpenChange={handleRestockOpenChange}
-        title="Restock"
-        description="Add stock to this product from a purchase or delivery."
-      >
-        {restockingProduct ? (
-          <RestockForm
-            key={restockingProduct.id}
-            product={restockingProduct}
-            onSuccess={handleRestockSuccess}
-          />
-        ) : null}
-      </ManagementModal>
-
-      <ManagementModal
-        open={bulkRestockOpen}
-        onOpenChange={setBulkRestockOpen}
-        title="Bulk Restock"
-        description="Enter cost, price, and quantity for the selected products."
-        contentClassName="sm:max-w-2xl"
-      >
-        <BulkRestockForm
-          products={bulkRestockPreselect}
-          onSuccess={handleBulkRestockSuccess}
+          onDeactivated={(id) => {
+            handleProductsDeactivated([id]);
+            handleOpenChange(false);
+          }}
         />
       </ManagementModal>
 

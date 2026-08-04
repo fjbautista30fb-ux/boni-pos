@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createProduct } from "@/server/products/create-product";
+import { deactivateProductsBulk } from "@/server/products/deactivate-products-bulk";
 import { updateProduct } from "@/server/products/update-product";
 import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
@@ -70,15 +71,18 @@ export function ProductForm({
   categories = [],
   lockedStoreId,
   onSuccess,
+  onDeactivated,
 }: {
   product?: Product | null;
   stores: Store[];
   categories?: Category[];
   lockedStoreId?: string | number;
   onSuccess?: (product: Product) => void;
+  onDeactivated?: (id: string | number) => void;
 }) {
   const isEditing = Boolean(product);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deactivateConfirmOpen, setDeactivateConfirmOpen] = useState(false);
   const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(
     null,
   );
@@ -203,6 +207,26 @@ export function ProductForm({
     });
     setPendingValues(null);
     onSuccess?.(result.data);
+  }
+
+  async function confirmDeactivate() {
+    if (!product) return;
+
+    const result = await deactivateProductsBulk({
+      ids: [product.id],
+    });
+
+    if (!result.success) {
+      toast.error("Could not deactivate product", {
+        description: result.error,
+      });
+      return;
+    }
+
+    toast.success("Product deactivated", {
+      description: product.name,
+    });
+    onDeactivated?.(product.id);
   }
 
   return (
@@ -331,23 +355,29 @@ export function ProductForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="stock_qty">Stock qty</Label>
-            <Input
-              id="stock_qty"
-              type="number"
-              step="1"
-              min="0"
-              aria-invalid={Boolean(errors.stock_qty)}
-              {...register("stock_qty", { valueAsNumber: true })}
-            />
-            {errors.stock_qty ? (
-              <p className="text-sm text-destructive">
-                {errors.stock_qty.message}
-              </p>
-            ) : null}
-          </div>
+        <div
+          className={
+            isEditing ? "grid gap-2" : "grid grid-cols-2 gap-4"
+          }
+        >
+          {!isEditing ? (
+            <div className="grid gap-2">
+              <Label htmlFor="stock_qty">Stock qty</Label>
+              <Input
+                id="stock_qty"
+                type="number"
+                step="1"
+                min="0"
+                aria-invalid={Boolean(errors.stock_qty)}
+                {...register("stock_qty", { valueAsNumber: true })}
+              />
+              {errors.stock_qty ? (
+                <p className="text-sm text-destructive">
+                  {errors.stock_qty.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="grid gap-2">
             <Label htmlFor="threshold">Low stock threshold</Label>
@@ -415,7 +445,19 @@ export function ProductForm({
           <input type="hidden" {...register("store_id")} />
         )}
 
-        <DialogFooter>
+        <DialogFooter
+          className={isEditing ? "gap-2 sm:justify-between" : undefined}
+        >
+          {isEditing ? (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isSubmitting}
+              onClick={() => setDeactivateConfirmOpen(true)}
+            >
+              Deactivate
+            </Button>
+          ) : null}
           <Button
             type="submit"
             disabled={
@@ -441,6 +483,16 @@ export function ProductForm({
         description={`Update "${pendingValues?.name ?? product?.name ?? ""}"?`}
         confirmLabel="Save changes"
         onConfirm={confirmUpdate}
+      />
+
+      <ConfirmDialog
+        open={deactivateConfirmOpen}
+        onOpenChange={setDeactivateConfirmOpen}
+        title="Deactivate product?"
+        description={`Deactivate "${product?.name ?? ""}"? It will be removed from inventory and can no longer be sold.`}
+        confirmLabel="Deactivate"
+        destructive
+        onConfirm={confirmDeactivate}
       />
     </>
   );

@@ -20,7 +20,6 @@ export default async function Page() {
         .select()
         .eq("store_id", storeId)
         .eq("is_active", true)
-        .order("sort_order", { ascending: true })
         .order("name", { ascending: true }),
     ]);
 

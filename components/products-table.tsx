@@ -291,15 +291,17 @@ export function ProductsTable({
               >
                 Clear
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                onClick={() => onBulkRestock?.(selectedProducts)}
-              >
-                Bulk Restock
-              </Button>
+              {onBulkRestock ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => onBulkRestock(selectedProducts)}
+                >
+                  Bulk Restock
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="destructive"

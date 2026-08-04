@@ -14,9 +14,12 @@ import { createClient } from "@/utils/supabase/server";
 const PRODUCT_SELECT =
   "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
 
-const updateProductSchema = productFormSchema.extend({
-  id: z.union([z.string().min(1), z.number()]),
-});
+const updateProductSchema = productFormSchema
+  .omit({ stock_qty: true })
+  .extend({
+    id: z.union([z.string().min(1), z.number()]),
+    stock_qty: z.number().int().min(0).optional(),
+  });
 
 export async function updateProduct(input: {
   id: string | number;
@@ -25,7 +28,7 @@ export async function updateProduct(input: {
   description?: string;
   cost: number;
   price: number;
-  stock_qty: number;
+  stock_qty?: number;
   threshold?: number;
   category_id?: string | number | null;
   store_id: string | number;
@@ -65,7 +68,6 @@ export async function updateProduct(input: {
       description: parsed.data.description || null,
       cost: parsed.data.cost,
       price: parsed.data.price,
-      stock_qty: parsed.data.stock_qty,
       threshold:
         parsed.data.threshold === undefined ? null : parsed.data.threshold,
       category_id: normalizeCategoryId(parsed.data.category_id),

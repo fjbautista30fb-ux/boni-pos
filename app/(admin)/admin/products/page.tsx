@@ -17,7 +17,6 @@ export default async function Page() {
         .from("category")
         .select()
         .eq("is_active", true)
-        .order("sort_order", { ascending: true })
         .order("name", { ascending: true }),
     ]);
 
