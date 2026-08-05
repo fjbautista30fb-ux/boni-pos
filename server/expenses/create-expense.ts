@@ -55,12 +55,29 @@ export async function createExpense(input: {
   }
 
   const expense = data as Expense;
+  const amount = Number(expense.amount);
+
+  const { error: cashError } = await supabase.from("cash_transaction").insert({
+    store_id: sellerStore.storeId,
+    type: "expense",
+    direction: "OUT",
+    amount,
+    date: parsed.data.expense_date,
+    note: note ?? `Expense #${expense.id}`,
+  });
+
+  if (cashError) {
+    return {
+      success: false,
+      error: `Expense saved, but cash ledger failed: ${cashError.message}`,
+    };
+  }
 
   return {
     success: true,
     data: {
       ...expense,
-      amount: Number(expense.amount),
+      amount,
     },
   };
 }

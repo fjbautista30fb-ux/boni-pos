@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   getNavItems,
+  isNavItemActive,
   type AppRole,
 } from "@/components/layout/nav-items";
 
@@ -22,9 +23,7 @@ export function MobileBottomNav({ role }: { role: AppRole }) {
       <ul className="flex h-16 items-stretch justify-around px-1">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive =
-            pathname === item.url ||
-            (pathname?.startsWith(`${item.url}/`) ?? false);
+          const isActive = isNavItemActive(pathname, item);
 
           return (
             <li key={item.url} className="flex min-w-0 flex-1">

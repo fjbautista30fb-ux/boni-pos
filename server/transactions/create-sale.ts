@@ -208,5 +208,26 @@ export async function createSale(input: {
     });
   }
 
+  if (
+    paymentMode === "Cash" &&
+    (paymentStatus === "Paid" || paymentStatus === "Partial") &&
+    amountPaid > 0
+  ) {
+    const cashIn = Math.min(amountPaid, totalAmount);
+
+    const { error: cashError } = await supabase.from("cash_transaction").insert({
+      store_id: storeId,
+      type: "sale",
+      direction: "IN",
+      amount: cashIn,
+      date: new Date().toISOString().slice(0, 10),
+      note: `POS sale #${transactionId}`,
+    });
+
+    if (cashError) {
+      return { success: false, error: cashError.message };
+    }
+  }
+
   return { success: true, data: { id: transactionId } };
 }

@@ -106,33 +106,7 @@ export async function queryCustomerPayments(
 
   const payments = (data ?? []) as Omit<CustomerPayment, "can_undo">[];
 
-  if (payments.length === 0) {
-    return [];
-  }
-
-  const paymentIds = payments.map((payment) => payment.id);
-
-  const { data: allocations, error: allocationsError } = await supabase
-    .from("payment_allocation")
-    .select("payment_id")
-    .eq("store_id", storeId)
-    .in("payment_id", paymentIds);
-
-  if (allocationsError) {
-    // Table may not exist yet before migration; treat as no undo support.
-    return payments.map((payment) => ({ ...payment, can_undo: false }));
-  }
-
-  const undoableIds = new Set(
-    (allocations ?? []).map((row: { payment_id: string | number }) =>
-      String(row.payment_id),
-    ),
-  );
-
-  return payments.map((payment) => ({
-    ...payment,
-    can_undo: undoableIds.has(String(payment.id)),
-  }));
+  return payments.map((payment) => ({ ...payment, can_undo: false }));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

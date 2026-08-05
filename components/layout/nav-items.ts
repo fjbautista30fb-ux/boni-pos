@@ -10,10 +10,16 @@ import {
 
 export type AppRole = "admin" | "seller";
 
+export type NavSubItem = {
+  title: string;
+  url: string;
+};
+
 export type NavItem = {
   title: string;
   url: string;
   icon: LucideIcon;
+  items?: NavSubItem[];
 };
 
 export const adminNav: NavItem[] = [
@@ -36,6 +42,14 @@ export const adminNav: NavItem[] = [
     title: "Inventory",
     url: "/admin/products",
     icon: PackageIcon,
+    items: [
+      { title: "Product", url: "/admin/products" },
+      { title: "Stock In", url: "/admin/stock-in" },
+      {
+        title: "Stock Adjustment",
+        url: "/admin/stock-adjustment",
+      },
+    ],
   },
 ];
 
@@ -54,6 +68,14 @@ export const sellerNav: NavItem[] = [
     title: "Inventory",
     url: "/seller/products",
     icon: PackageIcon,
+    items: [
+      { title: "Product", url: "/seller/products" },
+      { title: "Stock In", url: "/seller/stock-in" },
+      {
+        title: "Stock Adjustment",
+        url: "/seller/stock-adjustment",
+      },
+    ],
   },
   {
     title: "Customers",
@@ -61,9 +83,13 @@ export const sellerNav: NavItem[] = [
     icon: UsersIcon,
   },
   {
-    title: "Expenses",
-    url: "/seller/expenses",
+    title: "Cash",
+    url: "/seller/cash-drawer",
     icon: WalletIcon,
+    items: [
+      { title: "Cash Drawer", url: "/seller/cash-drawer" },
+      { title: "Expenses", url: "/seller/expenses" },
+    ],
   },
 ];
 
@@ -77,4 +103,23 @@ export function getDashboardHref(role: AppRole): string {
 
 export function getRoleTitle(role: AppRole): string {
   return role === "admin" ? "Admin" : "Seller";
+}
+
+export function isNavUrlActive(
+  pathname: string | null | undefined,
+  url: string,
+): boolean {
+  return (
+    pathname === url || (pathname?.startsWith(`${url}/`) ?? false)
+  );
+}
+
+export function isNavItemActive(
+  pathname: string | null | undefined,
+  item: NavItem,
+): boolean {
+  if (item.items?.length) {
+    return item.items.some((sub) => isNavUrlActive(pathname, sub.url));
+  }
+  return isNavUrlActive(pathname, item.url);
 }

@@ -103,12 +103,6 @@ export async function collectPayment(input: {
   }
 
   let remainingPayment = appliedAmount;
-  const allocations: {
-    payment_id: string | number;
-    transaction_id: string | number;
-    store_id: string | number;
-    amount: number;
-  }[] = [];
 
   for (const sale of unpaid) {
     if (remainingPayment <= 0) break;
@@ -137,33 +131,26 @@ export async function collectPayment(input: {
       };
     }
 
-    allocations.push({
-      payment_id: payment.id,
-      transaction_id: sale.id,
-      store_id: storeId,
-      amount: chunk,
-    });
-
     remainingPayment -= chunk;
   }
 
-  if (allocations.length > 0) {
-    const { error: allocationError } = await supabase
-      .from("payment_allocation")
-      .insert(allocations);
+  const { error: cashError } = await supabase.from("cash_transaction").insert({
+    store_id: storeId,
+    type: "credit_payment",
+    direction: "IN",
+    amount: appliedAmount,
+    date: new Date().toISOString().slice(0, 10),
+    note: `Customer payment #${payment.id}`,
+  });
 
-    if (allocationError) {
-      return {
-        success: false,
-        error: `Payment applied, but allocation log failed: ${allocationError.message}`,
-      };
-    }
+  if (cashError) {
+    return { success: false, error: cashError.message };
   }
 
   return {
     success: true,
     data: {
-      payment: { ...payment, can_undo: true },
+      payment: { ...payment, can_undo: false },
       applied: appliedAmount,
       remainingOwed: Math.max(0, totalOwed - appliedAmount),
     },
