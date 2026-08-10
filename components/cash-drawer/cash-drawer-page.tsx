@@ -114,7 +114,11 @@ export function CashDrawerPage({
         title="Cash In"
         description="Add cash to the drawer from a deposit or the vault."
       >
-        <CashMovementForm mode="in" onSuccess={handleCreated} />
+        <CashMovementForm
+          mode="in"
+          vaultCash={balances.vaultCash}
+          onSuccess={handleCreated}
+        />
       </ManagementModal>
 
       <ManagementModal

@@ -7,7 +7,11 @@ import {
   cashMovementFormSchema,
 } from "@/components/form/cash-movement-form-schema";
 import { getSellerStoreId } from "@/lib/auth/session";
-import { CASH_TRANSACTION_SELECT } from "@/lib/queries/cash-transactions";
+import { computeCashBalances } from "@/lib/cash/compute-cash-balances";
+import {
+  CASH_TRANSACTION_SELECT,
+  queryCashTransactions,
+} from "@/lib/queries/cash-transactions";
 import type { CashMovementActionResult } from "@/server/cash-transaction/types";
 import type {
   CashTransaction,
@@ -88,6 +92,30 @@ export async function createCashMovement(input: {
     location === "vault"
       ? resolveVaultHandMovement(input.mode)
       : resolveDrawerMovement(input.mode, parsed.data.counterparty);
+
+  if (type === "transfer_from_vault") {
+    try {
+      const existing = await queryCashTransactions(
+        supabase,
+        sellerStore.storeId,
+      );
+      const { vaultCash } = computeCashBalances(existing);
+      if (parsed.data.amount > vaultCash + 1e-9) {
+        return {
+          success: false,
+          error: `Amount exceeds vault balance (${vaultCash.toFixed(2)}).`,
+        };
+      }
+    } catch (error) {
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not verify vault balance",
+      };
+    }
+  }
 
   const note =
     parsed.data.note && parsed.data.note.length > 0

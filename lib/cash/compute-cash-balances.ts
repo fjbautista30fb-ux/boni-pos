@@ -4,6 +4,8 @@ export type CashBalances = {
   drawerCash: number;
   vaultCash: number;
   totalCash: number;
+  /** Owner hand deposits minus withdrawals (`opening_cash`). */
+  netOwnerDeposit: number;
 };
 
 export function computeCashBalances(
@@ -11,9 +13,14 @@ export function computeCashBalances(
 ): CashBalances {
   let drawerCash = 0;
   let vaultCash = 0;
+  let netOwnerDeposit = 0;
 
   for (const row of transactions) {
     const amount = Number(row.amount);
+
+    if (row.type === "opening_cash") {
+      netOwnerDeposit += row.direction === "IN" ? amount : -amount;
+    }
 
     if (row.type === "vault_deposit") {
       vaultCash += amount;
@@ -39,5 +46,6 @@ export function computeCashBalances(
     drawerCash,
     vaultCash,
     totalCash: drawerCash + vaultCash,
+    netOwnerDeposit,
   };
 }

@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatCashMoney } from "@/lib/cash/cash-transaction-display";
 import { createCashMovement } from "@/server/cash-transaction/create-cash-movement";
 import type { CashTransaction } from "@/types/cash-transaction";
 
@@ -97,6 +98,7 @@ export function CashMovementForm({
   onSuccess,
   fixedCounterparty,
   location = "drawer",
+  vaultCash,
 }: {
   mode: "in" | "out";
   onSuccess?: (row: CashTransaction) => void;
@@ -104,6 +106,8 @@ export function CashMovementForm({
   fixedCounterparty?: CashMovementCounterparty;
   /** Vault location records hand deposit/withdraw against the vault. */
   location?: "drawer" | "vault";
+  /** Current vault balance — used when Cash In source is From vault. */
+  vaultCash?: number;
 }) {
   const isIn = mode === "in";
   const showCounterpartyPicker = location === "drawer" && !fixedCounterparty;
@@ -125,8 +129,35 @@ export function CashMovementForm({
   });
 
   const counterparty = watch("counterparty");
+  const amount = watch("amount");
+
+  const isFromVault =
+    location === "drawer" &&
+    mode === "in" &&
+    (fixedCounterparty ?? counterparty) === "vault";
+
+  const vaultBalance =
+    typeof vaultCash === "number" && Number.isFinite(vaultCash) ? vaultCash : 0;
+
+  const exceedsVault =
+    isFromVault &&
+    typeof amount === "number" &&
+    Number.isFinite(amount) &&
+    amount > vaultBalance + 1e-9;
 
   async function onSubmit(values: CashMovementFormValues) {
+    if (
+      location === "drawer" &&
+      mode === "in" &&
+      (fixedCounterparty ?? values.counterparty) === "vault" &&
+      values.amount > vaultBalance + 1e-9
+    ) {
+      toast.error("Could not record cash in", {
+        description: "Amount exceeds vault balance.",
+      });
+      return;
+    }
+
     const result = await createCashMovement({
       mode,
       amount: values.amount,
@@ -234,10 +265,21 @@ export function CashMovementForm({
           type="number"
           step="0.01"
           min="0"
+          max={isFromVault ? vaultBalance : undefined}
           placeholder="0.00"
-          aria-invalid={Boolean(errors.amount)}
+          aria-invalid={Boolean(errors.amount) || exceedsVault}
           {...register("amount", { valueAsNumber: true })}
         />
+        {isFromVault ? (
+          <p className="text-sm text-muted-foreground">
+            Vault balance: {formatCashMoney(vaultBalance)}
+          </p>
+        ) : null}
+        {exceedsVault ? (
+          <p className="text-sm text-destructive">
+            Amount exceeds vault balance.
+          </p>
+        ) : null}
         {errors.amount ? (
           <p className="text-sm text-destructive">{errors.amount.message}</p>
         ) : null}
@@ -272,7 +314,7 @@ export function CashMovementForm({
       </div>
 
       <DialogFooter>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || exceedsVault}>
           {submitLabel(mode, location, isSubmitting)}
         </Button>
       </DialogFooter>

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BanknoteIcon, VaultIcon, WalletIcon } from "lucide-react";
+import { BanknoteIcon, HandCoinsIcon, WalletIcon } from "lucide-react";
 
 import {
   Card,
@@ -14,22 +14,26 @@ export function CashDrawerSummaryCards({ balances }: { balances: CashBalances })
   const cards: {
     label: string;
     value: string;
+    amount: number;
     icon: LucideIcon;
   }[] = [
     {
       label: "Total Cash",
       value: formatCashMoney(balances.totalCash),
+      amount: balances.totalCash,
       icon: WalletIcon,
     },
     {
       label: "Drawer Cash",
       value: formatCashMoney(balances.drawerCash),
+      amount: balances.drawerCash,
       icon: BanknoteIcon,
     },
     {
-      label: "Vault Cash",
-      value: formatCashMoney(balances.vaultCash),
-      icon: VaultIcon,
+      label: "Total Deposited",
+      value: formatCashMoney(balances.netOwnerDeposit),
+      amount: balances.netOwnerDeposit,
+      icon: HandCoinsIcon,
     },
   ];
 
@@ -44,7 +48,11 @@ export function CashDrawerSummaryCards({ balances }: { balances: CashBalances })
                 <Icon className="size-4 shrink-0" aria-hidden />
                 {card.label}
               </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+              <CardTitle
+                className={`text-2xl font-semibold tabular-nums @[250px]/card:text-3xl ${
+                  card.amount < 0 ? "text-destructive" : ""
+                }`}
+              >
                 {card.value}
               </CardTitle>
             </CardHeader>
