@@ -22,6 +22,7 @@ export const bulkProductRowSchema = z.object({
     .union([z.string(), z.number(), z.literal(""), z.null()])
     .optional(),
   note: z.string().trim().max(1000, "Note is too long").optional(),
+  image_url: z.string().url().nullable().optional(),
 });
 
 export const bulkProductFormSchema = z.object({

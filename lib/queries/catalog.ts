@@ -17,6 +17,7 @@ type ProductRow = {
   price: number;
   stock_qty: number;
   threshold: number | null;
+  image_url: string | null;
 };
 
 export async function fetchPublicCatalog(
@@ -40,7 +41,7 @@ export async function fetchPublicCatalog(
 
   const { data: products, error: productsError } = await supabase
     .from("product")
-    .select("id, name, description, price, stock_qty, threshold")
+    .select("id, name, description, price, stock_qty, threshold, image_url")
     .eq("store_id", storeRow.id)
     .eq("is_active", true);
 
@@ -56,6 +57,7 @@ export async function fetchPublicCatalog(
     description: product.description,
     price: Number(product.price),
     status: getStockStatus(product.stock_qty, product.threshold),
+    image_url: product.image_url ?? null,
   }));
 
   return {

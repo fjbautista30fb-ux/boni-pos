@@ -170,11 +170,20 @@ export function PublicCatalog({
               }}
               className="min-w-0 cursor-pointer gap-0 overflow-hidden py-0 [--card-spacing:--spacing(3)] transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <div className="flex aspect-square items-center justify-center bg-muted">
-                <PackageIcon
-                  className="size-8 text-muted-foreground/50 sm:size-10"
-                  aria-hidden
-                />
+              <div className="flex aspect-square items-center justify-center overflow-hidden bg-muted">
+                {product.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- remote Supabase Storage URL
+                  <img
+                    src={product.image_url}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <PackageIcon
+                    className="size-8 text-muted-foreground/50 sm:size-10"
+                    aria-hidden
+                  />
+                )}
                 <span className="sr-only">View {product.name} details</span>
               </div>
 
@@ -261,11 +270,20 @@ export function PublicCatalog({
       >
         {selected ? (
           <div className="space-y-4">
-            <div className="flex aspect-4/3 items-center justify-center bg-muted">
-              <PackageIcon
-                className="size-12 text-muted-foreground/50"
-                aria-hidden
-              />
+            <div className="flex aspect-4/3 items-center justify-center overflow-hidden bg-muted">
+              {selected.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- remote Supabase Storage URL
+                <img
+                  src={selected.image_url}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <PackageIcon
+                  className="size-12 text-muted-foreground/50"
+                  aria-hidden
+                />
+              )}
             </div>
             <div className="space-y-1.5">
               <h3 className="text-lg font-semibold leading-snug break-words normal-case tracking-normal">

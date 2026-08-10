@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,6 +8,7 @@ import {
   bulkProductRowSchema,
   type BulkProductRowValues,
 } from "@/components/form/bulk-product-form-schema";
+import { ProductImagePicker } from "@/components/form/product-image-picker";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  removeProductImage,
+  uploadProductImage,
+} from "@/lib/products/upload-product-image";
 import { createProductsBulk } from "@/server/products/create-products-bulk";
 import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
@@ -44,6 +49,7 @@ type ProductRowState = {
   threshold: string;
   category_id: string;
   note: string;
+  imageFile: File | null;
 };
 
 type RowErrors = Partial<Record<keyof BulkProductRowValues, string>>;
@@ -66,6 +72,7 @@ function createEmptyRow(): ProductRowState {
     threshold: "",
     category_id: "",
     note: "",
+    imageFile: null,
   };
 }
 
@@ -82,7 +89,8 @@ function isRowBlank(row: ProductRowState): boolean {
     row.price.trim() === "" &&
     row.stock_qty.trim() === "" &&
     row.threshold.trim() === "" &&
-    row.category_id.trim() === ""
+    row.category_id.trim() === "" &&
+    row.imageFile === null
   );
 }
 
@@ -97,6 +105,40 @@ function parseRowInput(row: ProductRowState) {
     category_id: row.category_id.trim() ? row.category_id.trim() : undefined,
     note: row.note.trim() ? row.note.trim() : undefined,
   };
+}
+
+function BulkRowPhotoCell({
+  file,
+  disabled,
+  onFileSelected,
+  onClear,
+}: {
+  file: File | null;
+  disabled?: boolean;
+  onFileSelected: (file: File) => void;
+  onClear: () => void;
+}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  return (
+    <ProductImagePicker
+      variant="compact"
+      previewUrl={previewUrl}
+      disabled={disabled}
+      onFileSelected={onFileSelected}
+      onClear={onClear}
+    />
+  );
 }
 
 export function BulkProductForm({
@@ -174,7 +216,7 @@ export function BulkProductForm({
     });
   }
 
-  async function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
     if (!isStoreLocked && (effectiveStoreId === "" || effectiveStoreId === undefined)) {
@@ -183,7 +225,8 @@ export function BulkProductForm({
     }
 
     const nextErrors: Record<string, RowErrors> = {};
-    const validRows: BulkProductRowValues[] = [];
+    const prepared: { rowId: string; values: BulkProductRowValues; file: File | null }[] =
+      [];
 
     for (const row of rows) {
       if (isRowBlank(row)) continue;
@@ -201,7 +244,11 @@ export function BulkProductForm({
         continue;
       }
 
-      validRows.push(parsed.data);
+      prepared.push({
+        rowId: row.id,
+        values: parsed.data,
+        file: row.imageFile,
+      });
     }
 
     setRowErrors(nextErrors);
@@ -211,31 +258,68 @@ export function BulkProductForm({
       return;
     }
 
-    if (validRows.length === 0) {
+    if (prepared.length === 0) {
       toast.error("Add at least one product");
       return;
     }
 
     setIsSubmitting(true);
-    const result = await createProductsBulk({
-      store_id: effectiveStoreId,
-      rows: validRows,
-    });
-    setIsSubmitting(false);
 
-    if (!result.success) {
-      toast.error("Could not save products", {
-        description: result.error,
+    const uploadedUrls: string[] = [];
+    const rowsWithImages: BulkProductRowValues[] = [];
+
+    try {
+      for (const item of prepared) {
+        let image_url: string | null = null;
+        if (item.file) {
+          const uploaded = await uploadProductImage({
+            file: item.file,
+            storeId: effectiveStoreId,
+          });
+          if (!uploaded.success) {
+            for (const url of uploadedUrls) {
+              void removeProductImage(url);
+            }
+            toast.error("Could not upload photo", {
+              description: uploaded.error,
+            });
+            setIsSubmitting(false);
+            return;
+          }
+          image_url = uploaded.publicUrl;
+          uploadedUrls.push(uploaded.publicUrl);
+        }
+        rowsWithImages.push({
+          ...item.values,
+          image_url,
+        });
+      }
+
+      const result = await createProductsBulk({
+        store_id: effectiveStoreId,
+        rows: rowsWithImages,
       });
-      return;
-    }
 
-    toast.success(
-      `Added ${result.data.length} product${result.data.length === 1 ? "" : "s"}`,
-    );
-    setRows(createEmptyRows(3));
-    setRowErrors({});
-    onSuccess?.(result.data);
+      if (!result.success) {
+        for (const url of uploadedUrls) {
+          void removeProductImage(url);
+        }
+        toast.error("Could not save products", {
+          description: result.error,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      toast.success(
+        `Added ${result.data.length} product${result.data.length === 1 ? "" : "s"}`,
+      );
+      setRows(createEmptyRows(3));
+      setRowErrors({});
+      onSuccess?.(result.data);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const errorEntries = rows
@@ -281,6 +365,7 @@ export function BulkProductForm({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-24">Photo</TableHead>
               <TableHead className="w-28">SKU</TableHead>
               <TableHead className="min-w-40">Name</TableHead>
               <TableHead className="min-w-36">Category</TableHead>
@@ -298,6 +383,16 @@ export function BulkProductForm({
 
               return (
                 <TableRow key={row.id}>
+                  <TableCell className="p-1.5">
+                    <BulkRowPhotoCell
+                      file={row.imageFile}
+                      disabled={isSubmitting}
+                      onFileSelected={(file) =>
+                        updateRow(row.id, { imageFile: file })
+                      }
+                      onClear={() => updateRow(row.id, { imageFile: null })}
+                    />
+                  </TableCell>
                   <TableCell className="p-1.5">
                     <Input
                       value={row.sku}
@@ -434,7 +529,7 @@ export function BulkProductForm({
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => removeRow(row.id)}
-                      disabled={rows.length <= 1}
+                      disabled={rows.length <= 1 || isSubmitting}
                       aria-label="Remove row"
                     >
                       <Trash2Icon />
@@ -448,7 +543,13 @@ export function BulkProductForm({
       </div>
 
       <div>
-        <Button type="button" variant="outline" size="sm" onClick={addRow}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addRow}
+          disabled={isSubmitting}
+        >
           <PlusIcon data-icon="inline-start" />
           Add row
         </Button>

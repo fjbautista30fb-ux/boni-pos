@@ -12,7 +12,7 @@ import type { ProductActionResult } from "@/server/products/types";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 const updateProductSchema = productFormSchema
   .omit({ stock_qty: true })
@@ -32,6 +32,7 @@ export async function updateProduct(input: {
   threshold?: number;
   category_id?: string | number | null;
   store_id: string | number;
+  image_url?: string | null;
 }): Promise<ProductActionResult> {
   const parsed = updateProductSchema.safeParse(input);
 
@@ -72,6 +73,9 @@ export async function updateProduct(input: {
         parsed.data.threshold === undefined ? null : parsed.data.threshold,
       category_id: normalizeCategoryId(parsed.data.category_id),
       store_id: storeId,
+      ...(parsed.data.image_url !== undefined
+        ? { image_url: parsed.data.image_url }
+        : {}),
     })
     .eq("id", parsed.data.id);
 

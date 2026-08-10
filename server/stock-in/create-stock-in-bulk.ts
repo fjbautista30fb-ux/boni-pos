@@ -10,7 +10,7 @@ import type { StockInListItem } from "@/types/stock-in";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 const stockInLineSchema = z.object({
   product_id: z.union([z.string().min(1), z.number()]),

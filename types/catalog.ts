@@ -6,6 +6,7 @@ export type PublicCatalogProduct = {
   description: string | null;
   price: number;
   status: StockStatus;
+  image_url: string | null;
 };
 
 export type PublicCatalog = {

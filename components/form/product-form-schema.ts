@@ -23,6 +23,7 @@ export const productFormSchema = z.object({
     .union([z.string(), z.number(), z.literal(""), z.null()])
     .optional(),
   store_id: z.union([z.string().min(1, "Store is required"), z.number()]),
+  image_url: z.string().url().nullable().optional(),
 });
 
 export type ProductFormValues = z.infer<typeof productFormSchema>;

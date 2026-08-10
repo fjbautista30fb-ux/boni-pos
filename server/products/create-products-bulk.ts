@@ -11,7 +11,7 @@ import type { ProductBulkCreateResult } from "@/server/products/types";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 export async function createProductsBulk(input: {
   store_id: string | number;
@@ -24,6 +24,7 @@ export async function createProductsBulk(input: {
     threshold?: number;
     category_id?: string | number | null;
     note?: string;
+    image_url?: string | null;
   }[];
 }): Promise<ProductBulkCreateResult> {
   const parsed = bulkProductFormSchema.safeParse(input);
@@ -67,6 +68,7 @@ export async function createProductsBulk(input: {
         category_id: normalizeBulkCategoryId(row.category_id),
         store_id: storeId,
         is_active: true,
+        image_url: row.image_url ?? null,
       })),
     )
     .select(PRODUCT_SELECT);

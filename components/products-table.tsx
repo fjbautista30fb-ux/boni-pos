@@ -332,12 +332,23 @@ export function ProductsTable({
                   size="sm"
                   className="gap-0 py-0 [--card-spacing:--spacing(1.5)] sm:[--card-spacing:--spacing(2.5)]"
                 >
-                  <div className="flex aspect-square items-center justify-center bg-muted sm:aspect-4/3">
-                    <PackageIcon
-                      className="size-4 text-muted-foreground/50 sm:size-6"
-                      aria-hidden
-                    />
-                    <span className="sr-only">Product image placeholder</span>
+                  <div className="flex aspect-square items-center justify-center overflow-hidden bg-muted sm:aspect-4/3">
+                    {product.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote Supabase Storage URL
+                      <img
+                        src={product.image_url}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <>
+                        <PackageIcon
+                          className="size-4 text-muted-foreground/50 sm:size-6"
+                          aria-hidden
+                        />
+                        <span className="sr-only">Product image placeholder</span>
+                      </>
+                    )}
                   </div>
 
                   <CardHeader className="gap-0 pt-1.5 sm:gap-0.5 sm:pt-2">

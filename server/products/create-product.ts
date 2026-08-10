@@ -11,7 +11,7 @@ import type { ProductActionResult } from "@/server/products/types";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 export async function createProduct(input: {
   sku?: string;
@@ -23,6 +23,7 @@ export async function createProduct(input: {
   threshold?: number;
   category_id?: string | number | null;
   store_id: string | number;
+  image_url?: string | null;
 }): Promise<ProductActionResult> {
   const parsed = productFormSchema.safeParse(input);
 
@@ -65,6 +66,7 @@ export async function createProduct(input: {
       category_id: normalizeCategoryId(parsed.data.category_id),
       store_id: storeId,
       is_active: true,
+      image_url: parsed.data.image_url ?? null,
     })
     .select(PRODUCT_SELECT)
     .single();

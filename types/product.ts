@@ -10,4 +10,5 @@ export type Product = {
   store_id: string | number;
   category_id: string | number | null;
   is_active: boolean;
+  image_url: string | null;
 };

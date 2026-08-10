@@ -9,6 +9,7 @@ import {
   productFormSchema,
   type ProductFormValues,
 } from "@/components/form/product-form-schema";
+import { ProductImagePicker } from "@/components/form/product-image-picker";
 import { ConfirmDialog } from "@/components/management/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -22,6 +23,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  removeProductImage,
+  uploadProductImage,
+} from "@/lib/products/upload-product-image";
 import { createProduct } from "@/server/products/create-product";
 import { deactivateProductsBulk } from "@/server/products/deactivate-products-bulk";
 import { updateProduct } from "@/server/products/update-product";
@@ -42,6 +47,7 @@ function emptyValues(storeId?: string | number): ProductFormValues {
     threshold: undefined,
     category_id: "",
     store_id: storeId === undefined || storeId === "" ? "" : String(storeId),
+    image_url: null,
   };
 }
 
@@ -62,6 +68,7 @@ function productToValues(product: Product): ProductFormValues {
         ? ""
         : String(product.category_id),
     store_id: String(product.store_id),
+    image_url: product.image_url ?? null,
   };
 }
 
@@ -86,6 +93,11 @@ export function ProductForm({
   const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(
     null,
   );
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(
+    product?.image_url ?? null,
+  );
+  const [imageRemoved, setImageRemoved] = useState(false);
 
   const isStoreLocked = lockedStoreId !== undefined && lockedStoreId !== "";
   const defaultStoreId = isStoreLocked
@@ -137,7 +149,17 @@ export function ProductForm({
     reset(
       product ? productToValues(product) : emptyValues(defaultStoreId),
     );
+    setSelectedFile(null);
+    setPreviewUrl(product?.image_url ?? null);
+    setImageRemoved(false);
   }, [product, defaultStoreId, reset]);
+
+  useEffect(() => {
+    if (!selectedFile) return;
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selectedFile]);
 
   useEffect(() => {
     if (
@@ -156,6 +178,40 @@ export function ProductForm({
     }
   }, [categoryItems, selectedCategoryId, setValue]);
 
+  async function resolveImageUrl(
+    values: ProductFormValues,
+  ): Promise<
+    | { success: true; image_url: string | null; previousUrl: string | null }
+    | { success: false; error: string }
+  > {
+    const previousUrl = product?.image_url ?? null;
+
+    if (selectedFile) {
+      const uploaded = await uploadProductImage({
+        file: selectedFile,
+        storeId: values.store_id,
+      });
+      if (!uploaded.success) {
+        return { success: false, error: uploaded.error };
+      }
+      return {
+        success: true,
+        image_url: uploaded.publicUrl,
+        previousUrl,
+      };
+    }
+
+    if (imageRemoved) {
+      return { success: true, image_url: null, previousUrl };
+    }
+
+    return {
+      success: true,
+      image_url: previousUrl,
+      previousUrl: null,
+    };
+  }
+
   async function onSubmit(values: ProductFormValues) {
     const payload: ProductFormValues = isStoreLocked
       ? { ...values, store_id: String(lockedStoreId) }
@@ -171,9 +227,23 @@ export function ProductForm({
   }
 
   async function createProductSubmit(values: ProductFormValues) {
-    const result = await createProduct(values);
+    const imageResult = await resolveImageUrl(values);
+    if (!imageResult.success) {
+      toast.error("Could not upload photo", {
+        description: imageResult.error,
+      });
+      return;
+    }
+
+    const result = await createProduct({
+      ...values,
+      image_url: imageResult.image_url,
+    });
 
     if (!result.success) {
+      if (imageResult.image_url) {
+        void removeProductImage(imageResult.image_url);
+      }
       toast.error("Could not create product", {
         description: result.error,
       });
@@ -184,29 +254,62 @@ export function ProductForm({
       description: result.data.name,
     });
     reset(emptyValues(defaultStoreId));
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setImageRemoved(false);
     onSuccess?.(result.data);
   }
 
   async function confirmUpdate() {
     if (!product || !pendingValues) return;
 
+    const imageResult = await resolveImageUrl(pendingValues);
+    if (!imageResult.success) {
+      toast.error("Could not upload photo", {
+        description: imageResult.error,
+      });
+      return;
+    }
+
     const result = await updateProduct({
       id: product.id,
       ...pendingValues,
+      image_url: imageResult.image_url,
     });
 
     if (!result.success) {
+      if (selectedFile && imageResult.image_url) {
+        void removeProductImage(imageResult.image_url);
+      }
       toast.error("Could not update product", {
         description: result.error,
       });
       return;
     }
 
+    if (imageResult.previousUrl) {
+      void removeProductImage(imageResult.previousUrl);
+    }
+
     toast.success("Product updated", {
       description: result.data.name,
     });
     setPendingValues(null);
+    setSelectedFile(null);
+    setPreviewUrl(result.data.image_url ?? null);
+    setImageRemoved(false);
     onSuccess?.(result.data);
+  }
+
+  function clearImage() {
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setImageRemoved(true);
+  }
+
+  function onImageSelected(file: File) {
+    setSelectedFile(file);
+    setImageRemoved(false);
   }
 
   async function confirmDeactivate() {
@@ -232,6 +335,13 @@ export function ProductForm({
   return (
     <>
       <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
+        <ProductImagePicker
+          previewUrl={previewUrl}
+          disabled={isSubmitting}
+          onFileSelected={onImageSelected}
+          onClear={clearImage}
+        />
+
         <div className="grid gap-2">
           <Label htmlFor="sku">SKU (optional)</Label>
           <Input

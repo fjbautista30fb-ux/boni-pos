@@ -10,7 +10,7 @@ import type { StockAdjustmentListItem } from "@/types/stock-adjustment";
 import { createClient } from "@/utils/supabase/server";
 
 const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active";
+  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 const stockAdjustmentLineSchema = z.object({
   product_id: z.union([z.string().min(1), z.number()]),
