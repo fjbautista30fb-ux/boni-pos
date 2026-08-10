@@ -2,7 +2,6 @@
 
 import { EyeIcon } from "lucide-react";
 
-import { CashDirectionBadge } from "@/components/cash-drawer/cash-direction-badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -13,9 +12,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  CASH_TRANSACTION_TYPE_LABEL,
   formatCashDate,
   formatCashMoney,
+  getCashTransactionTypeLabel,
+  getVaultCashSign,
 } from "@/lib/cash/cash-transaction-display";
 import type { CashTransaction } from "@/types/cash-transaction";
 
@@ -23,10 +23,12 @@ export function CashTransactionsTable({
   transactions,
   totalCount,
   onViewNote,
+  amountPerspective = "drawer",
 }: {
   transactions: CashTransaction[];
   totalCount: number;
   onViewNote: (row: CashTransaction) => void;
+  amountPerspective?: "drawer" | "vault";
 }) {
   return (
     <div className="px-4 lg:px-6">
@@ -35,7 +37,6 @@ export function CashTransactionsTable({
           <TableRow>
             <TableHead>Date</TableHead>
             <TableHead>Type</TableHead>
-            <TableHead>Direction</TableHead>
             <TableHead className="text-right">Amount</TableHead>
             <TableHead className="w-12">
               <span className="sr-only">Actions</span>
@@ -46,7 +47,7 @@ export function CashTransactionsTable({
           {transactions.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={5}
+                colSpan={4}
                 className="py-8 text-center text-muted-foreground"
               >
                 {totalCount === 0
@@ -55,33 +56,44 @@ export function CashTransactionsTable({
               </TableCell>
             </TableRow>
           ) : (
-            transactions.map((row) => (
-              <TableRow key={row.ct_id}>
-                <TableCell className="whitespace-nowrap">
-                  {formatCashDate(row.date)}
-                </TableCell>
-                <TableCell>
-                  {CASH_TRANSACTION_TYPE_LABEL[row.type]}
-                </TableCell>
-                <TableCell>
-                  <CashDirectionBadge direction={row.direction} />
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatCashMoney(row.amount)}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="View note"
-                    onClick={() => onViewNote(row)}
+            transactions.map((row) => {
+              const sign =
+                amountPerspective === "vault"
+                  ? getVaultCashSign(row)
+                  : row.direction;
+
+              return (
+                <TableRow key={row.ct_id}>
+                  <TableCell className="whitespace-nowrap">
+                    {formatCashDate(row.date)}
+                  </TableCell>
+                  <TableCell>
+                    {getCashTransactionTypeLabel(row.type, row.direction)}
+                  </TableCell>
+                  <TableCell
+                    className={`text-right tabular-nums ${
+                      sign === "IN"
+                        ? "text-emerald-700"
+                        : "text-destructive"
+                    }`}
                   >
-                    <EyeIcon className="size-4" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))
+                    {sign === "IN" ? "+" : "-"}
+                    {formatCashMoney(row.amount)}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="View note"
+                      onClick={() => onViewNote(row)}
+                    >
+                      <EyeIcon className="size-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })
           )}
         </TableBody>
       </Table>

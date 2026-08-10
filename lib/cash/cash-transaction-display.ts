@@ -1,18 +1,48 @@
 import type {
   CashTransaction,
+  CashTransactionDirection,
   CashTransactionType,
 } from "@/types/cash-transaction";
 
 export const CASH_TRANSACTION_TYPE_LABEL: Record<CashTransactionType, string> =
   {
-    opening_cash: "Opening Cash",
+    opening_cash: "Deposit",
     sale: "Sale",
     credit_payment: "Credit Payment",
     expense: "Expense",
     stock_in: "Stock In",
     transfer_to_vault: "Transfer to Vault",
     transfer_from_vault: "Transfer from Vault",
+    vault_deposit: "Deposit",
+    vault_withdrawal: "Withdrawal",
   };
+
+export function getCashTransactionTypeLabel(
+  type: CashTransactionType,
+  direction: CashTransactionDirection,
+) {
+  if (type === "opening_cash") {
+    return direction === "IN" ? "Deposit" : "Withdrawal";
+  }
+  return CASH_TRANSACTION_TYPE_LABEL[type];
+}
+
+/** Vault-page amount sign: + when vault gains, - when vault loses. */
+export function getVaultCashSign(row: CashTransaction): "IN" | "OUT" {
+  if (
+    row.type === "transfer_to_vault" ||
+    row.type === "vault_deposit"
+  ) {
+    return "IN";
+  }
+  if (
+    row.type === "transfer_from_vault" ||
+    row.type === "vault_withdrawal"
+  ) {
+    return "OUT";
+  }
+  return row.direction;
+}
 
 export function formatCashMoney(value: number) {
   return Number(value).toLocaleString(undefined, {

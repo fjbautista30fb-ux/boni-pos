@@ -14,6 +14,17 @@ export function computeCashBalances(
 
   for (const row of transactions) {
     const amount = Number(row.amount);
+
+    if (row.type === "vault_deposit") {
+      vaultCash += amount;
+      continue;
+    }
+
+    if (row.type === "vault_withdrawal") {
+      vaultCash -= amount;
+      continue;
+    }
+
     const signed = row.direction === "IN" ? amount : -amount;
     drawerCash += signed;
 

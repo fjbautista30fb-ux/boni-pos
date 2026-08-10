@@ -88,6 +88,7 @@ export const sellerNav: NavItem[] = [
     icon: WalletIcon,
     items: [
       { title: "Cash Drawer", url: "/seller/cash-drawer" },
+      { title: "Vault", url: "/seller/vault" },
       { title: "Expenses", url: "/seller/expenses" },
     ],
   },

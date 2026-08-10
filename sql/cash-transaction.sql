@@ -9,7 +9,9 @@ do $$ begin
     'expense',
     'stock_in',
     'transfer_to_vault',
-    'transfer_from_vault'
+    'transfer_from_vault',
+    'vault_deposit',
+    'vault_withdrawal'
   );
 exception
   when duplicate_object then null;

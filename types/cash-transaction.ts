@@ -5,7 +5,9 @@ export type CashTransactionType =
   | "expense"
   | "stock_in"
   | "transfer_to_vault"
-  | "transfer_from_vault";
+  | "transfer_from_vault"
+  | "vault_deposit"
+  | "vault_withdrawal";
 
 export type CashTransactionDirection = "IN" | "OUT";
 

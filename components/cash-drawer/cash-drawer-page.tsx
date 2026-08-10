@@ -12,9 +12,9 @@ import { PageHeader } from "@/components/management/page-header";
 import { Button } from "@/components/ui/button";
 import { computeCashBalances } from "@/lib/cash/compute-cash-balances";
 import {
-  CASH_TRANSACTION_TYPE_LABEL,
   filterCashTransactionsByDate,
   formatCashMoney,
+  getCashTransactionTypeLabel,
   sortCashTransactions,
 } from "@/lib/cash/cash-transaction-display";
 import type { CashTransaction } from "@/types/cash-transaction";
@@ -112,7 +112,7 @@ export function CashDrawerPage({
         open={cashInOpen}
         onOpenChange={setCashInOpen}
         title="Cash In"
-        description="Move cash from vault into the drawer."
+        description="Add cash to the drawer from a deposit or the vault."
       >
         <CashMovementForm mode="in" onSuccess={handleCreated} />
       </ManagementModal>
@@ -121,7 +121,7 @@ export function CashDrawerPage({
         open={cashOutOpen}
         onOpenChange={setCashOutOpen}
         title="Cash Out"
-        description="Move cash from the drawer into the vault."
+        description="Remove cash from the drawer as a withdrawal or to the vault."
       >
         <CashMovementForm mode="out" onSuccess={handleCreated} />
       </ManagementModal>
@@ -134,7 +134,7 @@ export function CashDrawerPage({
         title="Note"
         description={
           noteTarget
-            ? `${CASH_TRANSACTION_TYPE_LABEL[noteTarget.type]} · ${formatCashMoney(noteTarget.amount)}`
+            ? `${getCashTransactionTypeLabel(noteTarget.type, noteTarget.direction)} · ${formatCashMoney(noteTarget.amount)}`
             : undefined
         }
       >
