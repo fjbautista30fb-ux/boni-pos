@@ -3,14 +3,11 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { getSessionProfile } from "@/lib/auth/session";
+import { getSellerStoreId } from "@/lib/auth/session";
 import { STOCK_ADJUSTMENT_SELECT } from "@/lib/queries/stock-adjustment";
 import type { StockAdjustmentBulkCreateResult } from "@/server/stock-adjustment/types";
 import type { StockAdjustmentListItem } from "@/types/stock-adjustment";
 import { createClient } from "@/utils/supabase/server";
-
-const PRODUCT_SELECT =
-  "id, sku, name, description, cost, price, stock_qty, threshold, store_id, category_id, is_active, image_url";
 
 const stockAdjustmentLineSchema = z.object({
   product_id: z.union([z.string().min(1), z.number()]),
@@ -34,6 +31,12 @@ const createStockAdjustmentBulkSchema = z.object({
     .min(1, "Add at least one product with a stock difference"),
 });
 
+/**
+ * Owners only. Adjustment records, new stock levels and stock history are
+ * saved together by the create_stock_adjustment database function
+ * (sql/atomic-writes.sql). It reads the real current stock itself, so the
+ * previous_qty sent by the form is only used to skip unchanged lines.
+ */
 export async function createStockAdjustmentBulk(input: {
   stock_adjustment_date: string;
   reason: string;
@@ -64,131 +67,59 @@ export async function createStockAdjustmentBulk(input: {
     };
   }
 
-  const profile = await getSessionProfile();
-  if (!profile) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  if (profile.role !== "admin" && profile.role !== "seller") {
-    return { success: false, error: "Unauthorized" };
-  }
-
-  if (
-    profile.role === "seller" &&
-    (profile.storeId === null || profile.storeId === "")
-  ) {
-    return { success: false, error: "No store assigned to this account" };
+  const sellerStore = await getSellerStoreId();
+  if (!sellerStore.ok) {
+    return { success: false, error: sellerStore.error };
   }
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  const created: StockAdjustmentListItem[] = [];
-  const reason = parsed.data.reason.trim();
 
-  for (const line of linesWithDiff) {
-    let productQuery = supabase
-      .from("product")
-      .select(PRODUCT_SELECT)
-      .eq("id", line.product_id)
-      .eq("is_active", true);
+  const { data: ids, error } = await supabase.rpc("create_stock_adjustment", {
+    p_store_id: sellerStore.storeId,
+    p_date: parsed.data.stock_adjustment_date,
+    p_reason: parsed.data.reason,
+    p_lines: linesWithDiff.map((line) => ({
+      product_id: line.product_id,
+      actual_qty: line.actual_qty,
+    })),
+  });
 
-    if (profile.role === "seller") {
-      productQuery = productQuery.eq("store_id", profile.storeId);
-    }
+  if (error || !Array.isArray(ids)) {
+    return {
+      success: false,
+      error: error?.message ?? "Could not create stock adjustment",
+    };
+  }
 
-    const { data: product, error: productError } =
-      await productQuery.single();
+  const { data: rows, error: rowsError } = await supabase
+    .from("stock_adjustment")
+    .select(STOCK_ADJUSTMENT_SELECT)
+    .in("id", ids);
 
-    if (productError || !product) {
-      return {
-        success: false,
-        error:
-          productError?.message ??
-          `Product not found for id ${line.product_id}`,
-      };
-    }
+  if (rowsError) {
+    return {
+      success: false,
+      error: `Adjustment saved, but could not load it: ${rowsError.message}`,
+    };
+  }
 
-    const previousQty = Number(product.stock_qty);
-    const difference = line.actual_qty - previousQty;
+  const byId = new Map(
+    ((rows ?? []) as unknown as StockAdjustmentListItem[]).map((row) => [
+      String(row.id),
+      row,
+    ]),
+  );
 
-    if (difference === 0) {
-      continue;
-    }
-
-    const { data: adjustmentRow, error: adjustmentError } = await supabase
-      .from("stock_adjustment")
-      .insert({
-        store_id: product.store_id,
-        product_id: product.id,
-        previous_qty: previousQty,
-        actual_qty: line.actual_qty,
-        reason,
-        stock_adjustment_date: parsed.data.stock_adjustment_date,
-      })
-      .select(STOCK_ADJUSTMENT_SELECT)
-      .single();
-
-    if (adjustmentError || !adjustmentRow) {
-      return {
-        success: false,
-        error:
-          adjustmentError?.message ?? "Could not create stock adjustment",
-      };
-    }
-
-    let updateQuery = supabase
-      .from("product")
-      .update({ stock_qty: line.actual_qty })
-      .eq("id", product.id);
-
-    if (profile.role === "seller") {
-      updateQuery = updateQuery.eq("store_id", profile.storeId);
-    }
-
-    const { error: updateError } = await updateQuery;
-
-    if (updateError) {
-      return {
-        success: false,
-        error: `Adjustment saved, but stock update failed: ${updateError.message}`,
-      };
-    }
-
-    const { error: movementError } = await supabase
-      .from("stock_movement")
-      .insert({
-        product_id: product.id,
-        store_id: product.store_id,
-        type: "adjustment",
-        quantity: difference,
-        balance_after: line.actual_qty,
-        reference_type: "stock_adjustment",
-        reference_id: adjustmentRow.id,
-        note: reason,
-      });
-
-    if (movementError) {
-      return {
-        success: false,
-        error: `Stock updated, but movement log failed: ${movementError.message}`,
-      };
-    }
-
-    const row = adjustmentRow as StockAdjustmentListItem;
-    created.push({
+  const created = (ids as (string | number)[])
+    .map((id) => byId.get(String(id)))
+    .filter((row): row is StockAdjustmentListItem => row !== undefined)
+    .map((row) => ({
       ...row,
       previous_qty: Number(row.previous_qty),
       actual_qty: Number(row.actual_qty),
       difference: Number(row.difference),
-    });
-  }
-
-  if (created.length === 0) {
-    return {
-      success: false,
-      error: "No stock changes to save",
-    };
-  }
+    }));
 
   return { success: true, data: created };
 }

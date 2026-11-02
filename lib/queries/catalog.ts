@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 
+import { selectAll } from "@/lib/queries/paginate";
 import { getStockStatus } from "@/lib/stock-status";
 import type { PublicCatalog, PublicCatalogProduct } from "@/types/catalog";
 import { createClient } from "@/utils/supabase/server";
@@ -39,19 +40,16 @@ export async function fetchPublicCatalog(
 
   const storeRow = store as StoreRow;
 
-  const { data: products, error: productsError } = await supabase
-    .from("product")
-    .select("id, name, description, price, stock_qty, threshold, image_url")
-    .eq("store_id", storeRow.id)
-    .eq("is_active", true);
+  const products = await selectAll<ProductRow>(() =>
+    supabase
+      .from("product")
+      .select("id, name, description, price, stock_qty, threshold, image_url")
+      .eq("store_id", storeRow.id)
+      .eq("is_active", true)
+      .order("name", { ascending: true }),
+  );
 
-  if (productsError) {
-    throw new Error(productsError.message);
-  }
-
-  const catalogProducts: PublicCatalogProduct[] = (
-    (products ?? []) as ProductRow[]
-  ).map((product) => ({
+  const catalogProducts: PublicCatalogProduct[] = products.map((product) => ({
     id: product.id,
     name: product.name,
     description: product.description,

@@ -1,7 +1,9 @@
 import { requireSellerStoreId } from "@/lib/auth/session";
 import { ProductManagementPage } from "@/components/management/product-management-page";
-import type { Category } from "@/types/category";
-import type { Product } from "@/types/product";
+import {
+  queryActiveCategories,
+  queryActiveProducts,
+} from "@/lib/queries/products";
 import type { Store } from "@/types/store";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
@@ -11,22 +13,16 @@ export default async function Page() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const [{ data: product }, { data: store }, { data: categories }] =
-    await Promise.all([
-      supabase.from("product").select().eq("store_id", storeId).eq("is_active", true),
-      supabase.from("store").select().eq("id", storeId),
-      supabase
-        .from("category")
-        .select()
-        .eq("store_id", storeId)
-        .eq("is_active", true)
-        .order("name", { ascending: true }),
-    ]);
+  const [products, { data: store }, categories] = await Promise.all([
+    queryActiveProducts(supabase, storeId),
+    supabase.from("store").select().eq("id", storeId),
+    queryActiveCategories(supabase, storeId),
+  ]);
 
   return (
     <ProductManagementPage
-      initialProducts={(product ?? []) as Product[]}
-      initialCategories={(categories ?? []) as Category[]}
+      initialProducts={products}
+      initialCategories={categories}
       stores={(store ?? []) as Store[]}
       lockedStoreId={storeId}
     />

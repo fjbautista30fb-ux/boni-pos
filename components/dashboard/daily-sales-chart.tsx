@@ -30,16 +30,22 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-export function DailySalesChart({ data }: { data: DailySalesPoint[] }) {
+export function DailySalesChart({
+  data,
+  description = "Last 7 days — hover a day to see sales and kita.",
+  emptyMessage = "No sales in the last 7 days.",
+}: {
+  data: DailySalesPoint[];
+  description?: string;
+  emptyMessage?: string;
+}) {
   const hasSales = data.some((point) => point.sales > 0);
 
   return (
     <Card>
       <CardHeader className="border-b">
         <CardTitle>Daily sales</CardTitle>
-        <CardDescription>
-          Last 7 days — hover a day to see sales and kita.
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="pt-(--card-spacing)">
         {hasSales ? (
@@ -58,7 +64,7 @@ export function DailySalesChart({ data }: { data: DailySalesPoint[] }) {
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                interval={0}
+                interval={data.length > 10 ? "preserveStartEnd" : 0}
                 tickFormatter={(value: string) => value.split(",")[0] ?? value}
               />
               <YAxis
@@ -105,9 +111,7 @@ export function DailySalesChart({ data }: { data: DailySalesPoint[] }) {
             </AreaChart>
           </ChartContainer>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No sales in the last 7 days.
-          </p>
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
         )}
       </CardContent>
     </Card>

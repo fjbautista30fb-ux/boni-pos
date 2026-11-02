@@ -15,6 +15,9 @@ export const CASH_TRANSACTION_TYPE_LABEL: Record<CashTransactionType, string> =
     transfer_from_vault: "Transfer from Vault",
     vault_deposit: "Deposit",
     vault_withdrawal: "Withdrawal",
+    sale_void: "Sale Voided",
+    expense_void: "Expense Voided",
+    credit_payment_void: "Payment Voided",
   };
 
 export function getCashTransactionTypeLabel(

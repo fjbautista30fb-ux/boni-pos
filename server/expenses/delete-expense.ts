@@ -11,6 +11,11 @@ const deleteExpenseSchema = z.object({
   id: z.union([z.string().min(1), z.number()]),
 });
 
+/**
+ * Removes the expense and puts its cash back in the drawer (as a dated
+ * "Expense Voided" entry) in one database transaction (delete_expense,
+ * see sql/data-integrity.sql).
+ */
 export async function deleteExpense(input: {
   id: string | number;
 }): Promise<ExpenseDeleteResult> {
@@ -31,15 +36,14 @@ export async function deleteExpense(input: {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const { error } = await supabase
-    .from("expense")
-    .delete()
-    .eq("id", parsed.data.id)
-    .eq("store_id", sellerStore.storeId);
+  const { data, error } = await supabase.rpc("delete_expense", {
+    p_store_id: sellerStore.storeId,
+    p_id: parsed.data.id,
+  });
 
-  if (error) {
-    return { success: false, error: error.message };
+  if (error || data == null) {
+    return { success: false, error: error?.message ?? "Expense not found" };
   }
 
-  return { success: true, data: { id: parsed.data.id } };
+  return { success: true, data: { id: data } };
 }

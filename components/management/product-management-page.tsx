@@ -12,6 +12,7 @@ import { BulkProductForm } from "@/components/form/bulk-product-form";
 import { CategoryForm } from "@/components/form/category-form";
 import { ImportProductsCsvForm } from "@/components/form/import-products-csv-form";
 import { ProductForm } from "@/components/form/product-form";
+import { CategoryFilterChips } from "@/components/inventory/category-filter-chips";
 import {
   CategoryRail,
   type CategorySelection,
@@ -36,11 +37,14 @@ export function ProductManagementPage({
   initialCategories = [],
   stores,
   lockedStoreId,
+  readOnly = false,
 }: {
   initialProducts: Product[];
   initialCategories?: Category[];
   stores: Store[];
   lockedStoreId?: string | number;
+  /** Browse only: no add / edit / remove controls (used by admin). */
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -122,8 +126,13 @@ export function ProductManagementPage({
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
           <PageHeader
             title="Products"
-            description="Manage stock levels and product details"
+            description={
+              readOnly
+                ? "Browse products and stock levels"
+                : "Manage stock levels and product details"
+            }
             action={
+              readOnly ? undefined : (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -165,6 +174,7 @@ export function ProductManagementPage({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              )
             }
           />
 
@@ -172,29 +182,45 @@ export function ProductManagementPage({
             <InventorySummaryCards products={products} />
           </div>
 
-          <div className="flex gap-2 px-4 lg:gap-3 lg:px-6">
-            <CategoryRail
+          <div className="flex flex-col gap-2 px-4 lg:gap-3 lg:px-6">
+            <CategoryFilterChips
+              className="md:hidden"
               categories={categories}
               value={selectedCategoryId}
               onChange={setSelectedCategoryId}
-              onAdd={() => setCategoryAddOpen(true)}
+              onAdd={readOnly ? undefined : () => setCategoryAddOpen(true)}
             />
-            <div className="min-w-0 flex-1">
-              <ProductsTable
-                products={products}
-                stores={stores}
-                categoryFilter={selectedCategoryId}
-                onEdit={handleEdit}
-                onProductsDeactivated={handleProductsDeactivated}
-                selectedIds={selectedProductIds}
-                onSelectedIdsChange={setSelectedProductIds}
-                className="px-0 lg:px-0"
+            <div className="flex gap-2 lg:gap-3">
+              <CategoryRail
+                className="hidden md:flex"
+                categories={categories}
+                value={selectedCategoryId}
+                onChange={setSelectedCategoryId}
+                onAdd={readOnly ? undefined : () => setCategoryAddOpen(true)}
               />
+              <div className="min-w-0 flex-1">
+                <ProductsTable
+                  products={products}
+                  stores={stores}
+                  categoryFilter={selectedCategoryId}
+                  onEdit={readOnly ? undefined : handleEdit}
+                  onProductsDeactivated={
+                    readOnly ? undefined : handleProductsDeactivated
+                  }
+                  selectedIds={readOnly ? undefined : selectedProductIds}
+                  onSelectedIdsChange={
+                    readOnly ? undefined : setSelectedProductIds
+                  }
+                  className="px-0 lg:px-0"
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
+      {readOnly ? null : (
+      <>
       <ManagementModal
         open={categoryAddOpen}
         onOpenChange={setCategoryAddOpen}
@@ -268,6 +294,8 @@ export function ProductManagementPage({
           onSuccess={handleBulkAddSuccess}
         />
       </ManagementModal>
+      </>
+      )}
     </div>
   );
 }

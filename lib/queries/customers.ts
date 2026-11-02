@@ -1,3 +1,4 @@
+import { selectAll } from "@/lib/queries/paginate";
 import {
   countOpenSales,
   deriveSaleStatus,
@@ -25,17 +26,13 @@ export async function queryCustomers(
   supabase: any,
   storeId: string | number,
 ): Promise<Customer[]> {
-  const { data, error } = await supabase
-    .from("customer")
-    .select(CUSTOMER_SELECT)
-    .eq("store_id", storeId)
-    .order("name", { ascending: true });
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (data ?? []) as Customer[];
+  return selectAll<Customer>(() =>
+    supabase
+      .from("customer")
+      .select(CUSTOMER_SELECT)
+      .eq("store_id", storeId)
+      .order("name", { ascending: true }),
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,18 +61,18 @@ export async function queryCustomerSales(
   storeId: string | number,
   customerId: string | number,
 ): Promise<CustomerSaleSummary[]> {
-  const { data, error } = await supabase
-    .from("transaction")
-    .select(CUSTOMER_SALE_SELECT)
-    .eq("store_id", storeId)
-    .eq("customer_id", customerId)
-    .order("created_at", { ascending: false });
+  const sales = await selectAll<
+    Omit<CustomerSaleSummary, "remaining" | "status">
+  >(() =>
+    supabase
+      .from("transaction")
+      .select(CUSTOMER_SALE_SELECT)
+      .eq("store_id", storeId)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false }),
+  );
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return ((data ?? []) as Omit<CustomerSaleSummary, "remaining" | "status">[]).map(
+  return sales.map(
     (sale) => {
       const remaining = saleRemaining(sale.total_amount, sale.amount_paid);
       return {
@@ -93,20 +90,40 @@ export async function queryCustomerPayments(
   storeId: string | number,
   customerId: string | number,
 ): Promise<CustomerPayment[]> {
-  const { data, error } = await supabase
-    .from("payments")
-    .select(CUSTOMER_PAYMENT_SELECT)
-    .eq("store_id", storeId)
-    .eq("customer_id", customerId)
-    .order("created_at", { ascending: false });
+  const payments = await selectAll<Omit<CustomerPayment, "can_undo">>(() =>
+    supabase
+      .from("payments")
+      .select(CUSTOMER_PAYMENT_SELECT)
+      .eq("store_id", storeId)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false }),
+  );
 
-  if (error) {
-    throw new Error(error.message);
+  if (payments.length === 0) return [];
+
+  // Only payments that recorded which sales they paid can be undone.
+  const { data: allocations, error: allocationError } = await supabase
+    .from("payment_allocation")
+    .select("payment_id")
+    .in(
+      "payment_id",
+      payments.map((payment) => payment.id),
+    );
+
+  if (allocationError) {
+    throw new Error(allocationError.message);
   }
 
-  const payments = (data ?? []) as Omit<CustomerPayment, "can_undo">[];
+  const undoable = new Set(
+    (allocations ?? []).map((row: { payment_id: string | number }) =>
+      String(row.payment_id),
+    ),
+  );
 
-  return payments.map((payment) => ({ ...payment, can_undo: false }));
+  return payments.map((payment) => ({
+    ...payment,
+    can_undo: undoable.has(String(payment.id)),
+  }));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -122,15 +139,17 @@ export async function queryCustomerListItems(
 
   const customerIds = customers.map((customer) => customer.id);
 
-  const { data, error } = await supabase
-    .from("transaction")
-    .select("customer_id, total_amount, amount_paid")
-    .eq("store_id", storeId)
-    .in("customer_id", customerIds);
-
-  if (error) {
-    throw new Error(error.message);
-  }
+  const data = await selectAll<{
+    customer_id: string | number | null;
+    total_amount: number;
+    amount_paid: number;
+  }>(() =>
+    supabase
+      .from("transaction")
+      .select("id, customer_id, total_amount, amount_paid")
+      .eq("store_id", storeId)
+      .in("customer_id", customerIds),
+  );
 
   const salesByCustomer = new Map<
     string,

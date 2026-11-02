@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 
 import { storeFormSchema } from "@/components/form/store-form-schema";
+import { getAdminContext } from "@/lib/auth/session";
 import type { StoreActionResult } from "@/server/stores/types";
 import { createClient } from "@/utils/supabase/server";
 
@@ -16,6 +17,11 @@ export async function createStore(input: {
       success: false,
       error: parsed.error.issues[0]?.message ?? "Invalid store name",
     };
+  }
+
+  const admin = await getAdminContext();
+  if (!admin.ok) {
+    return { success: false, error: admin.error };
   }
 
   const cookieStore = await cookies();

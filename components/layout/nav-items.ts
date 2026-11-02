@@ -39,17 +39,9 @@ export const adminNav: NavItem[] = [
     icon: StoreIcon,
   },
   {
-    title: "Inventory",
+    title: "Products",
     url: "/admin/products",
     icon: PackageIcon,
-    items: [
-      { title: "Product", url: "/admin/products" },
-      { title: "Stock In", url: "/admin/stock-in" },
-      {
-        title: "Stock Adjustment",
-        url: "/admin/stock-adjustment",
-      },
-    ],
   },
 ];
 

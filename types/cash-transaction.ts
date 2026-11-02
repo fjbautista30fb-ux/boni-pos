@@ -7,7 +7,10 @@ export type CashTransactionType =
   | "transfer_to_vault"
   | "transfer_from_vault"
   | "vault_deposit"
-  | "vault_withdrawal";
+  | "vault_withdrawal"
+  | "sale_void"
+  | "expense_void"
+  | "credit_payment_void";
 
 export type CashTransactionDirection = "IN" | "OUT";
 
