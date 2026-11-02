@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 
+import { getAdminContext } from "@/lib/auth/session";
 import type { StoreActionResult } from "@/server/stores/types";
 import { createClient } from "@/utils/supabase/server";
 
@@ -22,6 +23,11 @@ export async function toggleStoreActive(input: {
       success: false,
       error: parsed.error.issues[0]?.message ?? "Invalid store data",
     };
+  }
+
+  const admin = await getAdminContext();
+  if (!admin.ok) {
+    return { success: false, error: admin.error };
   }
 
   const cookieStore = await cookies();

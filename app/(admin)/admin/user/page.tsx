@@ -1,16 +1,26 @@
-import { PageHeader } from "@/components/management/page-header";
+import { UserManagementPage } from "@/components/management/user-management-page";
+import { requireAdmin } from "@/lib/auth/session";
+import { fetchAdminUsers } from "@/lib/queries/admin-users";
+import type { Store } from "@/types/store";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
 
-export default function Page() {
+export default async function Page() {
+  const profile = await requireAdmin();
+
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+
+  const [users, { data: store }] = await Promise.all([
+    fetchAdminUsers(),
+    supabase.from("store").select().order("store_name", { ascending: true }),
+  ]);
+
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="@container/main flex flex-1 flex-col gap-2">
-        <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-          <PageHeader title="Users" description="Manage your users" />
-          <p className="px-4 text-sm text-muted-foreground lg:px-6">
-            No users yet.
-          </p>
-        </div>
-      </div>
-    </div>
+    <UserManagementPage
+      initialUsers={users}
+      stores={(store ?? []) as Store[]}
+      currentUserId={profile.uuid}
+    />
   );
 }

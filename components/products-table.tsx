@@ -127,6 +127,9 @@ export function ProductsTable({
   const [bulkRemoveConfirmOpen, setBulkRemoveConfirmOpen] = useState(false);
 
   const selection = selectedIds ?? new Set<string>();
+  // View-only callers (admin) pass no handlers, so hide the controls that need them.
+  const selectable = Boolean(onSelectedIdsChange);
+  const hasActions = Boolean(onEdit || onRestock);
 
   const storeNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -416,15 +419,17 @@ export function ProductsTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="h-12 w-10 px-3">
-                  <Checkbox
-                    checked={allFilteredSelected}
-                    onCheckedChange={(checked) =>
-                      toggleSelectAllFiltered(checked === true)
-                    }
-                    aria-label="Select all visible products"
-                  />
-                </TableHead>
+                {selectable ? (
+                  <TableHead className="h-12 w-10 px-3">
+                    <Checkbox
+                      checked={allFilteredSelected}
+                      onCheckedChange={(checked) =>
+                        toggleSelectAllFiltered(checked === true)
+                      }
+                      aria-label="Select all visible products"
+                    />
+                  </TableHead>
+                ) : null}
                 <TableHead className="h-12 px-3">Product</TableHead>
                 <TableHead className="hidden h-12 px-3 sm:table-cell">
                   SKU
@@ -442,9 +447,11 @@ export function ProductsTable({
                 <TableHead className="hidden h-12 px-3 lg:table-cell">
                   Status
                 </TableHead>
-                <TableHead className="h-12 w-40 px-3 text-right">
-                  Actions
-                </TableHead>
+                {hasActions ? (
+                  <TableHead className="h-12 w-40 px-3 text-right">
+                    Actions
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -455,15 +462,17 @@ export function ProductsTable({
 
                 return (
                   <TableRow key={product.id}>
-                    <TableCell className="px-3 py-3">
-                      <Checkbox
-                        checked={selection.has(String(product.id))}
-                        onCheckedChange={(checked) =>
-                          toggleRowSelected(product, checked === true)
-                        }
-                        aria-label={`Select ${product.name}`}
-                      />
-                    </TableCell>
+                    {selectable ? (
+                      <TableCell className="px-3 py-3">
+                        <Checkbox
+                          checked={selection.has(String(product.id))}
+                          onCheckedChange={(checked) =>
+                            toggleRowSelected(product, checked === true)
+                          }
+                          aria-label={`Select ${product.name}`}
+                        />
+                      </TableCell>
+                    ) : null}
                     <TableCell className="px-3 py-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
@@ -503,6 +512,7 @@ export function ProductsTable({
                         threshold={product.threshold}
                       />
                     </TableCell>
+                    {hasActions ? (
                     <TableCell className="px-3 py-3">
                       <div className="flex justify-end gap-1.5">
                         {onRestock ? (
@@ -527,6 +537,7 @@ export function ProductsTable({
                         ) : null}
                       </div>
                     </TableCell>
+                    ) : null}
                   </TableRow>
                 );
               })}

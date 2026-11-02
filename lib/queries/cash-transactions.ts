@@ -1,3 +1,4 @@
+import { selectAll } from "@/lib/queries/paginate";
 import type { CashTransaction } from "@/types/cash-transaction";
 
 export const CASH_TRANSACTION_SELECT =
@@ -8,18 +9,18 @@ export async function queryCashTransactions(
   supabase: any,
   storeId: string | number,
 ): Promise<CashTransaction[]> {
-  const { data, error } = await supabase
-    .from("cash_transaction")
-    .select(CASH_TRANSACTION_SELECT)
-    .eq("store_id", storeId)
-    .order("date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const rows = await selectAll<CashTransaction>(
+    () =>
+      supabase
+        .from("cash_transaction")
+        .select(CASH_TRANSACTION_SELECT)
+        .eq("store_id", storeId)
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false }),
+    "ct_id",
+  );
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return ((data ?? []) as CashTransaction[]).map((row) => ({
+  return rows.map((row) => ({
     ...row,
     amount: Number(row.amount),
   }));

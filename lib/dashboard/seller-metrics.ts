@@ -1,3 +1,9 @@
+import {
+  addDays,
+  listDateKeys,
+  toDateKey,
+  todayKey,
+} from "@/lib/app-time";
 import { getStockStatus, type StockStatus } from "@/lib/stock-status";
 import type { Expense } from "@/types/expense";
 import type { Product } from "@/types/product";
@@ -40,21 +46,14 @@ export type SellerDashboardMetrics = {
 
 const DAILY_SALES_DAYS = 7;
 
-function formatDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
+// "Today" and day buckets use app time (Philippine time), not the server's
+// timezone, so they match the admin pages and don't roll over at 8am.
 function todayInputValue() {
-  return formatDateKey(new Date());
+  return todayKey();
 }
 
 function toLocalDateKey(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return formatDateKey(date);
+  return toDateKey(value);
 }
 
 function buildDailySales(
@@ -74,28 +73,24 @@ function buildDailySales(
     totals.set(key, existing);
   }
 
-  const points: DailySalesPoint[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const end = todayKey();
 
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const date = new Date(today);
-    date.setDate(today.getDate() - offset);
-    const dateKey = formatDateKey(date);
-    const dayTotals = totals.get(dateKey);
-    points.push({
-      dateKey,
-      label: date.toLocaleDateString(undefined, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      }),
-      sales: dayTotals?.sales ?? 0,
-      kita: dayTotals?.kita ?? 0,
-    });
-  }
+  return listDateKeys(addDays(end, -(days - 1)), end).map((dateKey) => ({
+    dateKey,
+    label: new Date(`${dateKey}T00:00:00Z`).toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }),
+    sales: totals.get(dateKey)?.sales ?? 0,
+    kita: totals.get(dateKey)?.kita ?? 0,
+  }));
+}
 
-  return points;
+/** First day (app time) the dashboard needs sales for: today plus the chart window. */
+export function dashboardSalesWindowStart(): string {
+  return addDays(todayKey(), -(DAILY_SALES_DAYS - 1));
 }
 
 function filterSalesByToday(sales: TransactionWithItems[]) {

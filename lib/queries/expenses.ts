@@ -1,3 +1,4 @@
+import { selectAll } from "@/lib/queries/paginate";
 import type { Expense } from "@/types/expense";
 
 export const EXPENSE_SELECT =
@@ -6,20 +7,20 @@ export const EXPENSE_SELECT =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryExpenses(
   supabase: any,
-  storeId: string | number,
+  storeId: string | number | (string | number)[],
 ): Promise<Expense[]> {
-  const { data, error } = await supabase
-    .from("expense")
-    .select(EXPENSE_SELECT)
-    .eq("store_id", storeId)
-    .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const rows = await selectAll<Expense>(() => {
+    const base = supabase.from("expense").select(EXPENSE_SELECT);
+    return (
+      Array.isArray(storeId)
+        ? base.in("store_id", storeId)
+        : base.eq("store_id", storeId)
+    )
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false });
+  });
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return ((data ?? []) as Expense[]).map((row) => ({
+  return rows.map((row) => ({
     ...row,
     amount: Number(row.amount),
   }));

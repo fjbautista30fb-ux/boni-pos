@@ -1,3 +1,4 @@
+import { selectAll } from "@/lib/queries/paginate";
 import type { StockAdjustmentListItem } from "@/types/stock-adjustment";
 
 export const STOCK_ADJUSTMENT_SELECT =
@@ -8,23 +9,20 @@ export async function queryStockAdjustments(
   supabase: any,
   storeId?: string | number | null,
 ): Promise<StockAdjustmentListItem[]> {
-  let query = supabase
-    .from("stock_adjustment")
-    .select(STOCK_ADJUSTMENT_SELECT)
-    .order("stock_adjustment_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const rows = await selectAll<StockAdjustmentListItem>(() => {
+    let query = supabase
+      .from("stock_adjustment")
+      .select(STOCK_ADJUSTMENT_SELECT)
+      .order("stock_adjustment_date", { ascending: false })
+      .order("created_at", { ascending: false });
 
-  if (storeId !== undefined && storeId !== null && storeId !== "") {
-    query = query.eq("store_id", storeId);
-  }
+    if (storeId !== undefined && storeId !== null && storeId !== "") {
+      query = query.eq("store_id", storeId);
+    }
+    return query;
+  });
 
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return ((data ?? []) as StockAdjustmentListItem[]).map((row) => ({
+  return rows.map((row) => ({
     ...row,
     previous_qty: Number(row.previous_qty),
     actual_qty: Number(row.actual_qty),
