@@ -1,30 +1,54 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowDownToLineIcon, ArrowUpFromLineIcon } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  ArrowDownToLineIcon,
+  ArrowUpFromLineIcon,
+  CalculatorIcon,
+} from "lucide-react";
 
 import { CashDrawerDateFilters } from "@/components/cash-drawer/cash-drawer-date-filters";
 import { CashDrawerSummaryCards } from "@/components/cash-drawer/cash-drawer-summary-cards";
+import { CashLastCountCard } from "@/components/cash-drawer/cash-last-count-card";
+import { CashTodaySummary } from "@/components/cash-drawer/cash-today-summary";
 import { CashTransactionsTable } from "@/components/cash-drawer/cash-transactions-table";
+import { CashCountForm } from "@/components/form/cash-count-form";
 import { CashMovementForm } from "@/components/form/cash-movement-form";
 import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
 import { Button } from "@/components/ui/button";
 import { computeCashBalances } from "@/lib/cash/compute-cash-balances";
 import {
+  computeDaySummary,
+  localDateString,
+} from "@/lib/cash/compute-today-summary";
+import {
   filterCashTransactionsByDate,
   formatCashMoney,
   getCashTransactionTypeLabel,
   sortCashTransactions,
 } from "@/lib/cash/cash-transaction-display";
+import type { CashCount } from "@/types/cash-count";
 import type { CashTransaction } from "@/types/cash-transaction";
+
+const subscribeNever = () => () => {};
 
 export function CashDrawerPage({
   initialTransactions,
+  initialCounts,
 }: {
   initialTransactions: CashTransaction[];
+  initialCounts: CashCount[];
 }) {
   const [transactions, setTransactions] = useState(initialTransactions);
+  const [counts, setCounts] = useState(initialCounts);
+  const [countOpen, setCountOpen] = useState(false);
+  // "" on the server so the user's local date never causes a hydration mismatch.
+  const today = useSyncExternalStore(subscribeNever, () => localDateString(), () => "");
+  const todaySummary = useMemo(
+    () => (today ? computeDaySummary(transactions, today) : null),
+    [transactions, today],
+  );
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [cashInOpen, setCashInOpen] = useState(false);
@@ -72,6 +96,16 @@ export function CashDrawerPage({
                   size="sm"
                   variant="outline"
                   className="w-full sm:w-auto"
+                  onClick={() => setCountOpen(true)}
+                >
+                  <CalculatorIcon data-icon="inline-start" />
+                  Count Cash
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full sm:w-auto"
                   onClick={() => setCashInOpen(true)}
                 >
                   <ArrowDownToLineIcon data-icon="inline-start" />
@@ -91,6 +125,10 @@ export function CashDrawerPage({
           />
 
           <CashDrawerSummaryCards balances={balances} />
+
+          {todaySummary ? <CashTodaySummary summary={todaySummary} /> : null}
+
+          <CashLastCountCard counts={counts} />
 
           <CashDrawerDateFilters
             dateFrom={dateFrom}
@@ -128,6 +166,21 @@ export function CashDrawerPage({
         description="Remove cash from the drawer as a withdrawal or to the vault."
       >
         <CashMovementForm mode="out" onSuccess={handleCreated} />
+      </ManagementModal>
+
+      <ManagementModal
+        open={countOpen}
+        onOpenChange={setCountOpen}
+        title="Count Cash"
+        description="Count the cash in the drawer and compare it with the ledger."
+      >
+        <CashCountForm
+          expected={balances.drawerCash}
+          onSuccess={(row) => {
+            setCounts((current) => [row, ...current].slice(0, 5));
+            setCountOpen(false);
+          }}
+        />
       </ManagementModal>
 
       <ManagementModal

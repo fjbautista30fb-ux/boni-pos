@@ -1,5 +1,11 @@
--- Reference for cash_transaction table (apply in Supabase if not already applied).
+-- Reference for the cash_transaction table, matching the live database.
 -- Append-only cash ledger. No UPDATE/DELETE policies.
+--
+-- Access is by store membership (user_store) via private.is_store_member(),
+-- defined in multi-store.sql. Run multi-store.sql before this file.
+-- Manual Cash In / Cash Out go through record_cash_movement()
+-- (record-cash-movement.sql); sales, expenses and stock-in write through the
+-- functions in atomic-writes.sql.
 
 do $$ begin
   create type cash_transaction_type as enum (
@@ -28,10 +34,11 @@ create table if not exists cash_transaction (
   date date not null default (current_date),
   type cash_transaction_type not null,
   direction cash_transaction_direction not null,
-  amount numeric(12, 2) not null check (amount > 0),
+  amount numeric not null check (amount > 0),
   store_id bigint not null references store (id),
   note text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid() references "user" (uuid) on delete set null
 );
 
 create index if not exists cash_transaction_store_id_date_idx
@@ -39,56 +46,14 @@ create index if not exists cash_transaction_store_id_date_idx
 
 alter table cash_transaction enable row level security;
 
--- SELECT
-drop policy if exists "Admin select cash_transaction" on cash_transaction;
-create policy "Admin select cash_transaction"
+drop policy if exists "Access cash_transaction select" on cash_transaction;
+create policy "Access cash_transaction select"
   on cash_transaction for select to authenticated
-  using (
-    exists (
-      select 1 from "user" u
-      where u.uuid = auth.uid()
-        and u.is_active = true
-        and u.role = 'admin'
-    )
-  );
+  using (private.is_store_member(store_id));
 
-drop policy if exists "Seller select cash_transaction" on cash_transaction;
-create policy "Seller select cash_transaction"
-  on cash_transaction for select to authenticated
-  using (
-    exists (
-      select 1 from "user" u
-      where u.uuid = auth.uid()
-        and u.is_active = true
-        and u.role = 'seller'
-        and u.store_id = cash_transaction.store_id
-    )
-  );
-
--- INSERT
-drop policy if exists "Admin insert cash_transaction" on cash_transaction;
-create policy "Admin insert cash_transaction"
+drop policy if exists "Access cash_transaction insert" on cash_transaction;
+create policy "Access cash_transaction insert"
   on cash_transaction for insert to authenticated
-  with check (
-    exists (
-      select 1 from "user" u
-      where u.uuid = auth.uid()
-        and u.is_active = true
-        and u.role = 'admin'
-    )
-  );
-
-drop policy if exists "Seller insert cash_transaction" on cash_transaction;
-create policy "Seller insert cash_transaction"
-  on cash_transaction for insert to authenticated
-  with check (
-    exists (
-      select 1 from "user" u
-      where u.uuid = auth.uid()
-        and u.is_active = true
-        and u.role = 'seller'
-        and u.store_id = cash_transaction.store_id
-    )
-  );
+  with check (private.is_store_member(store_id));
 
 -- No UPDATE/DELETE policies: append-only ledger.
