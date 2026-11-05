@@ -2,6 +2,7 @@ import { selectAll } from "@/lib/queries/paginate";
 import {
   countOpenSales,
   deriveSaleStatus,
+  oldestOpenSaleDays,
   saleRemaining,
   sumCustomerUtang,
 } from "@/lib/customers/utang";
@@ -143,17 +144,18 @@ export async function queryCustomerListItems(
     customer_id: string | number | null;
     total_amount: number;
     amount_paid: number;
+    created_at: string;
   }>(() =>
     supabase
       .from("transaction")
-      .select("id, customer_id, total_amount, amount_paid")
+      .select("id, customer_id, total_amount, amount_paid, created_at")
       .eq("store_id", storeId)
       .in("customer_id", customerIds),
   );
 
   const salesByCustomer = new Map<
     string,
-    { total_amount: number; amount_paid: number }[]
+    { total_amount: number; amount_paid: number; created_at: string }[]
   >();
 
   for (const row of data ?? []) {
@@ -163,6 +165,7 @@ export async function queryCustomerListItems(
     list.push({
       total_amount: Number(row.total_amount),
       amount_paid: Number(row.amount_paid),
+      created_at: row.created_at,
     });
     salesByCustomer.set(key, list);
   }
@@ -173,6 +176,7 @@ export async function queryCustomerListItems(
       ...customer,
       total_utang: sumCustomerUtang(sales),
       open_sale_count: countOpenSales(sales),
+      oldest_open_days: oldestOpenSaleDays(sales),
     };
   });
 }

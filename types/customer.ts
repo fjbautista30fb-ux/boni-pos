@@ -10,6 +10,8 @@ export type Customer = {
 export type CustomerListItem = Customer & {
   total_utang: number;
   open_sale_count: number;
+  /** Whole days since the oldest unpaid sale (Philippine calendar days); null if nothing is owed. */
+  oldest_open_days: number | null;
 };
 
 export type CustomerPayment = {

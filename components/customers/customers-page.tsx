@@ -9,7 +9,13 @@ import { CustomerForm } from "@/components/form/customer-form";
 import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -29,6 +35,30 @@ function formatMoney(value: number) {
   });
 }
 
+/** A debt this many days old (or older) is flagged as overdue. */
+const OVERDUE_DAYS = 30;
+
+type UtangFilter = "all" | "owing" | "overdue";
+type UtangSort = "name" | "amount" | "oldest";
+
+const FILTERS: { key: UtangFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "owing", label: "With utang" },
+  { key: "overdue", label: `${OVERDUE_DAYS}+ days` },
+];
+
+const SORTS: { key: UtangSort; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "amount", label: "Highest utang" },
+  { key: "oldest", label: "Oldest debt" },
+];
+
+function formatAge(days: number | null) {
+  if (days === null) return "—";
+  if (days === 0) return "Today";
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
 export function CustomersPage({
   initialCustomers,
 }: {
@@ -39,17 +69,54 @@ export function CustomersPage({
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
 
+  const [filter, setFilter] = useState<UtangFilter>("all");
+  const [sort, setSort] = useState<UtangSort>("name");
+
   const query = search.trim().toLowerCase();
 
+  const summary = useMemo(() => {
+    const owing = customers.filter((customer) => customer.total_utang > 0);
+    return {
+      totalUtang: owing.reduce((sum, customer) => sum + customer.total_utang, 0),
+      owingCount: owing.length,
+      overdueCount: owing.filter(
+        (customer) => (customer.oldest_open_days ?? 0) >= OVERDUE_DAYS,
+      ).length,
+    };
+  }, [customers]);
+
   const filtered = useMemo(() => {
-    if (!query) return customers;
-    return customers.filter((customer) => {
+    const matches = customers.filter((customer) => {
+      if (filter === "owing" && customer.total_utang <= 0) return false;
+      if (
+        filter === "overdue" &&
+        (customer.oldest_open_days ?? 0) < OVERDUE_DAYS
+      ) {
+        return false;
+      }
+      if (!query) return true;
       const haystack = [customer.name, customer.phone ?? "", customer.note ?? ""]
         .join(" ")
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [customers, query]);
+
+    return [...matches].sort((a, b) => {
+      if (sort === "amount") {
+        return (
+          b.total_utang - a.total_utang ||
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        );
+      }
+      if (sort === "oldest") {
+        return (
+          (b.oldest_open_days ?? -1) - (a.oldest_open_days ?? -1) ||
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        );
+      }
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    });
+  }, [customers, filter, sort, query]);
 
   function handleCustomerCreated(customer: Customer) {
     setCustomers((current) => {
@@ -57,6 +124,7 @@ export function CustomersPage({
         ...customer,
         total_utang: 0,
         open_sale_count: 0,
+        oldest_open_days: null,
       };
       return [...current, next].sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
@@ -77,7 +145,33 @@ export function CustomersPage({
             onAction={() => setAddOpen(true)}
           />
 
-          <div className="px-4 lg:px-6">
+          <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-3 dark:*:data-[slot=card]:bg-card">
+            {[
+              { label: "Total utang", value: formatMoney(summary.totalUtang) },
+              { label: "Customers with utang", value: String(summary.owingCount) },
+              {
+                label: `Overdue (${OVERDUE_DAYS}+ days)`,
+                value: String(summary.overdueCount),
+                alert: summary.overdueCount > 0,
+              },
+            ].map((card) => (
+              <Card key={card.label} className="@container/card">
+                <CardHeader>
+                  <CardDescription>{card.label}</CardDescription>
+                  <CardTitle
+                    className={cn(
+                      "text-2xl font-semibold tabular-nums",
+                      card.alert && "text-destructive",
+                    )}
+                  >
+                    {card.value}
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-3 px-4 lg:px-6">
             <div className="relative max-w-md">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -88,6 +182,37 @@ export function CustomersPage({
                 aria-label="Search customers"
                 className="pl-6"
               />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
+                {FILTERS.map((item) => (
+                  <Button
+                    key={item.key}
+                    type="button"
+                    size="sm"
+                    variant={filter === item.key ? "default" : "outline"}
+                    aria-pressed={filter === item.key}
+                    onClick={() => setFilter(item.key)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sort by">
+                <span className="text-sm text-muted-foreground">Sort</span>
+                {SORTS.map((item) => (
+                  <Button
+                    key={item.key}
+                    type="button"
+                    size="sm"
+                    variant={sort === item.key ? "default" : "outline"}
+                    aria-pressed={sort === item.key}
+                    onClick={() => setSort(item.key)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -101,6 +226,9 @@ export function CustomersPage({
                   <TableHead className="hidden text-right md:table-cell">
                     Open sales
                   </TableHead>
+                  <TableHead className="hidden text-right md:table-cell">
+                    Oldest debt
+                  </TableHead>
                   <TableHead className="w-28 text-right">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -110,12 +238,12 @@ export function CustomersPage({
                 {filtered.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={5}
+                      colSpan={6}
                       className="h-24 text-center text-muted-foreground"
                     >
                       {customers.length === 0
                         ? "No customers yet."
-                        : "No customers match your search."}
+                        : "No customers match your search or filter."}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -149,6 +277,16 @@ export function CustomersPage({
                         ) : (
                           <span className="text-muted-foreground">0</span>
                         )}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "hidden text-right tabular-nums md:table-cell",
+                          (customer.oldest_open_days ?? 0) >= OVERDUE_DAYS
+                            ? "font-medium text-destructive"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {formatAge(customer.oldest_open_days)}
                       </TableCell>
                       <TableCell className="text-right">
                         <Link

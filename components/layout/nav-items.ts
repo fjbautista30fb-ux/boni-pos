@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3Icon,
   LayoutDashboardIcon,
   PackageIcon,
   ShoppingCartIcon,
@@ -62,6 +63,7 @@ export const sellerNav: NavItem[] = [
     icon: PackageIcon,
     items: [
       { title: "Product", url: "/seller/products" },
+      { title: "Restock List", url: "/seller/restock" },
       { title: "Stock In", url: "/seller/stock-in" },
       {
         title: "Stock Adjustment",
@@ -83,6 +85,11 @@ export const sellerNav: NavItem[] = [
       { title: "Vault", url: "/seller/vault" },
       { title: "Expenses", url: "/seller/expenses" },
     ],
+  },
+  {
+    title: "Reports",
+    url: "/seller/reports",
+    icon: BarChart3Icon,
   },
 ];
 

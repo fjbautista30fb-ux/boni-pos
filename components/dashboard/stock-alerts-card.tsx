@@ -29,10 +29,10 @@ export function StockAlertsCard({ alerts }: { alerts: StockAlertItem[] }) {
             </CardDescription>
           </div>
           <Link
-            href="/seller/products"
+            href="/seller/restock"
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
-            Inventory
+            Restock list
           </Link>
         </div>
       </CardHeader>
@@ -62,7 +62,10 @@ export function StockAlertsCard({ alerts }: { alerts: StockAlertItem[] }) {
         )}
         {remaining > 0 ? (
           <p className="mt-3 text-xs text-muted-foreground">
-            +{remaining} more — see Inventory
+            +{remaining} more —{" "}
+            <Link href="/seller/restock" className="underline">
+              see the restock list
+            </Link>
           </p>
         ) : null}
       </CardContent>
