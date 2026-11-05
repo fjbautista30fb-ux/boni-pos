@@ -13,16 +13,13 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { todayKey } from "@/lib/app-time";
 import { formatCashMoney } from "@/lib/cash/cash-transaction-display";
 import { createCashCount } from "@/server/cash-transaction/create-cash-count";
 import type { CashCount } from "@/types/cash-count";
 
-function todayInputValue() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
+// Philippine date, matching the database functions (not the device's timezone).
+const todayInputValue = todayKey;
 
 export function CashCountForm({
   expected,

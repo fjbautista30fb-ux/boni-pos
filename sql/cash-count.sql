@@ -80,3 +80,6 @@ $$;
 
 revoke all on function public.record_cash_count(bigint, numeric, date, text) from public, anon;
 grant execute on function public.record_cash_count(bigint, numeric, date, text) to authenticated;
+
+create index if not exists cash_count_created_by_idx
+  on public.cash_count (created_by);

@@ -1,3 +1,4 @@
+-- OUTDATED in places: see live-functions.sql for the current definitions in the live database.
 -- Atomic writes (hardening #1). NOT yet applied: run in the Supabase SQL editor.
 --
 -- Each function replaces a multi-step server action that could stop halfway

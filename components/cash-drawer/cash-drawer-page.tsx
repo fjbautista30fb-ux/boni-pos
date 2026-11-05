@@ -18,10 +18,8 @@ import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
 import { Button } from "@/components/ui/button";
 import { computeCashBalances } from "@/lib/cash/compute-cash-balances";
-import {
-  computeDaySummary,
-  localDateString,
-} from "@/lib/cash/compute-today-summary";
+import { todayKey } from "@/lib/app-time";
+import { computeDaySummary } from "@/lib/cash/compute-today-summary";
 import {
   filterCashTransactionsByDate,
   formatCashMoney,
@@ -43,8 +41,8 @@ export function CashDrawerPage({
   const [transactions, setTransactions] = useState(initialTransactions);
   const [counts, setCounts] = useState(initialCounts);
   const [countOpen, setCountOpen] = useState(false);
-  // "" on the server so the user's local date never causes a hydration mismatch.
-  const today = useSyncExternalStore(subscribeNever, () => localDateString(), () => "");
+  // Philippine "today". "" on the server so the clock can't cause a hydration mismatch.
+  const today = useSyncExternalStore(subscribeNever, () => todayKey(), () => "");
   const todaySummary = useMemo(
     () => (today ? computeDaySummary(transactions, today) : null),
     [transactions, today],

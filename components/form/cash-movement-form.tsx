@@ -15,17 +15,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { todayKey } from "@/lib/app-time";
 import { formatCashMoney } from "@/lib/cash/cash-transaction-display";
 import { createCashMovement } from "@/server/cash-transaction/create-cash-movement";
 import type { CashTransaction } from "@/types/cash-transaction";
 
-function todayInputValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+// Philippine date, matching the database functions (not the device's timezone).
+const todayInputValue = todayKey;
 
 function defaultCounterparty(
   mode: "in" | "out",

@@ -13,16 +13,12 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { todayKey } from "@/lib/app-time";
 import { createExpense } from "@/server/expenses/create-expense";
 import type { Expense } from "@/types/expense";
 
-function todayInputValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+// Philippine date, matching the database functions (not the device's timezone).
+const todayInputValue = todayKey;
 
 export function ExpenseForm({
   onSuccess,
