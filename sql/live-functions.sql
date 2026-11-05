@@ -6,8 +6,13 @@
 -- delete_sale / delete_expense / void_payment write *_void cash entries and the
 -- live create_sale logs stock movements and checks stock.
 --
+-- NOTE: delete_sale below is superseded by the version in sale-returns.sql
+-- (it nets out cash already refunded through returns). Apply sale-returns.sql
+-- after this file; it also creates create_sale_return and the return tables.
+--
 -- Re-apply order for a fresh project: tables + RLS (multi-store.sql etc.),
--- then this file, then record-cash-movement.sql and cash-count.sql.
+-- then this file, then sale-returns.sql, record-cash-movement.sql,
+-- cash-count.sql and cash-shift.sql.
 -- Execute grants (revoke from public/anon, grant to authenticated) for the
 -- public.* functions are in atomic-writes.sql, record-cash-movement.sql and
 -- cash-count.sql; they are not repeated here.

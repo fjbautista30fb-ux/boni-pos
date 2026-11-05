@@ -3,6 +3,7 @@ export type StockMovementType =
   | "restock"
   | "sale"
   | "sale_void"
+  | "sale_return"
   | "adjustment";
 
 export type StockMovement = {
@@ -55,6 +56,8 @@ export function formatStockMovementType(type: StockMovementType): string {
       return "Sale";
     case "sale_void":
       return "Sale void";
+    case "sale_return":
+      return "Sale return";
     case "adjustment":
       return "Adjustment";
     default:

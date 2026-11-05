@@ -9,6 +9,7 @@ export type CashTransactionType =
   | "vault_deposit"
   | "vault_withdrawal"
   | "sale_void"
+  | "sale_return"
   | "expense_void"
   | "credit_payment_void";
 

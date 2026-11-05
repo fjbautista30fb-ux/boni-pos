@@ -90,6 +90,10 @@ export const sellerNav: NavItem[] = [
     title: "Reports",
     url: "/seller/reports",
     icon: BarChart3Icon,
+    items: [
+      { title: "Profit Report", url: "/seller/reports" },
+      { title: "Daily Summary", url: "/seller/summary" },
+    ],
   },
 ];
 

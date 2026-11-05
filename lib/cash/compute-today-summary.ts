@@ -23,6 +23,7 @@ export const CASH_SOURCE_LABEL: Record<CashSourceKey, string> = {
 const SOURCE_BY_TYPE: Partial<Record<CashTransactionType, CashSourceKey>> = {
   sale: "sales",
   sale_void: "sales",
+  sale_return: "sales",
   credit_payment: "credit",
   credit_payment_void: "credit",
   expense: "expenses",
@@ -49,12 +50,34 @@ export function computeDaySummary(
   transactions: CashTransaction[],
   date: string,
 ): CashDaySummary {
+  return summarizeDrawerRows(transactions.filter((row) => row.date === date));
+}
+
+/**
+ * Drawer cash movement between two moments (by when the entry was recorded),
+ * used for a shift. `to` null means "until now".
+ */
+export function computeShiftSummary(
+  transactions: CashTransaction[],
+  from: string,
+  to: string | null,
+): CashDaySummary {
+  const start = Date.parse(from);
+  const end = to ? Date.parse(to) : Number.POSITIVE_INFINITY;
+  return summarizeDrawerRows(
+    transactions.filter((row) => {
+      const at = Date.parse(row.created_at);
+      return at >= start && at <= end;
+    }),
+  );
+}
+
+export function summarizeDrawerRows(rows: CashTransaction[]): CashDaySummary {
   let cashIn = 0;
   let cashOut = 0;
   const totals = new Map<CashSourceKey, number>();
 
-  for (const row of transactions) {
-    if (row.date !== date) continue;
+  for (const row of rows) {
     const source = SOURCE_BY_TYPE[row.type];
     if (!source) continue;
 

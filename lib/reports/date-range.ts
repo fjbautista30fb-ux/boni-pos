@@ -59,6 +59,12 @@ export function presetRange(preset: Exclude<ReportPreset, "custom">): ReportRang
   }
 }
 
+/** A single report day from ?date=…; invalid or future dates fall back to today. */
+export function resolveSummaryDate(date: string | undefined): string {
+  const today = todayKey();
+  return isDateKey(date) && date <= today ? date : today;
+}
+
 /**
  * Reads ?range=…&from=…&to=… from the URL. Anything invalid falls back to the
  * last 7 days, and custom ranges are capped so one page can't load years of sales.

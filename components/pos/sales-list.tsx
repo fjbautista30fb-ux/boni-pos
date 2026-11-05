@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { EyeIcon, Trash2Icon } from "lucide-react";
+import { EyeIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { formatCartMoney } from "@/components/pos/cart-panel";
@@ -11,6 +11,7 @@ import {
   PosReceiptModal,
 } from "@/components/pos/receipt-modal";
 import { PosReportModal } from "@/components/pos/report-modal";
+import { ReturnSaleDialog } from "@/components/pos/return-sale-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,6 +95,20 @@ export function PosSalesList({
   );
   const [deleting, setDeleting] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [saleToReturn, setSaleToReturn] = useState<TransactionWithItems | null>(
+    null,
+  );
+
+  async function refreshAfterChange() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: productsQueryKey(storeId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: transactionsQueryKey(storeId),
+      }),
+    ]);
+  }
 
   const deleteReceipt = saleToDelete ? toReceiptData(saleToDelete) : null;
   const deleteItemCount = deleteReceipt
@@ -259,6 +274,16 @@ export function PosSalesList({
                         type="button"
                         variant="outline"
                         size="xs"
+                        disabled={itemCount === 0}
+                        onClick={() => setSaleToReturn(sale)}
+                      >
+                        <Undo2Icon data-icon="inline-start" />
+                        Return
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
                         onClick={() => setSaleToDelete(sale)}
                       >
                         <Trash2Icon data-icon="inline-start" />
@@ -279,6 +304,15 @@ export function PosSalesList({
           if (!open) setSelectedSale(null);
         }}
         receipt={selectedSale ? toReceiptData(selectedSale) : null}
+      />
+
+      <ReturnSaleDialog
+        sale={saleToReturn}
+        storeId={storeId}
+        onOpenChange={(open) => {
+          if (!open) setSaleToReturn(null);
+        }}
+        onReturned={refreshAfterChange}
       />
 
       <PosReportModal

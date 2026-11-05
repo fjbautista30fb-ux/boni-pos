@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { SearchIcon, XIcon } from "lucide-react";
+import { ScanBarcodeIcon, SearchIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { BarcodeScannerDialog } from "@/components/barcode/barcode-scanner-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ export function StockInForm({
   const [search, setSearch] = useState("");
   const [staged, setStaged] = useState<StagedLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,6 +65,24 @@ export function StockInForm({
     () => new Set(staged.map((line) => line.productId)),
     [staged],
   );
+
+  /** A camera-scanned code: stage the product with that exact SKU, or search for it. */
+  function handleScannedCode(code: string) {
+    const match = products.find(
+      (product) => product.sku?.trim().toLowerCase() === code.toLowerCase(),
+    );
+    if (!match) {
+      setSearch(code);
+      toast.error("No product for this barcode", { description: code });
+      return;
+    }
+    if (stagedIds.has(String(match.id))) {
+      toast.info("Already on the list", { description: match.name });
+      return;
+    }
+    handleSelectProduct(match);
+    toast.success("Added to stock in", { description: match.name });
+  }
 
   function handleSelectProduct(product: Product) {
     const id = String(product.id);
@@ -181,10 +201,17 @@ export function StockInForm({
         />
       </div>
 
+      <BarcodeScannerDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        onDetect={handleScannedCode}
+        description="Scan product barcodes to add them to this stock in. Keep scanning, then tap Done."
+      />
+
       <div className="grid h-80 gap-3 overflow-hidden md:grid-cols-[1fr_2fr]">
         <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border">
-          <div className="shrink-0 border-b p-2">
-            <div className="relative">
+          <div className="flex shrink-0 items-center gap-1.5 border-b p-2">
+            <div className="relative min-w-0 flex-1">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -194,6 +221,15 @@ export function StockInForm({
                 className="h-8 pl-8"
               />
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Scan barcode"
+              onClick={() => setScanOpen(true)}
+            >
+              <ScanBarcodeIcon />
+            </Button>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto p-1">
             {filteredProducts.length === 0 ? (

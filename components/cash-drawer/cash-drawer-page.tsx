@@ -10,16 +10,21 @@ import {
 import { CashDrawerDateFilters } from "@/components/cash-drawer/cash-drawer-date-filters";
 import { CashDrawerSummaryCards } from "@/components/cash-drawer/cash-drawer-summary-cards";
 import { CashLastCountCard } from "@/components/cash-drawer/cash-last-count-card";
+import { CashShiftCard } from "@/components/cash-drawer/cash-shift-card";
 import { CashTodaySummary } from "@/components/cash-drawer/cash-today-summary";
 import { CashTransactionsTable } from "@/components/cash-drawer/cash-transactions-table";
 import { CashCountForm } from "@/components/form/cash-count-form";
+import { CashShiftForm } from "@/components/form/cash-shift-form";
 import { CashMovementForm } from "@/components/form/cash-movement-form";
 import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
 import { Button } from "@/components/ui/button";
 import { computeCashBalances } from "@/lib/cash/compute-cash-balances";
 import { todayKey } from "@/lib/app-time";
-import { computeDaySummary } from "@/lib/cash/compute-today-summary";
+import {
+  computeDaySummary,
+  computeShiftSummary,
+} from "@/lib/cash/compute-today-summary";
 import {
   filterCashTransactionsByDate,
   formatCashMoney,
@@ -27,6 +32,7 @@ import {
   sortCashTransactions,
 } from "@/lib/cash/cash-transaction-display";
 import type { CashCount } from "@/types/cash-count";
+import type { CashShift } from "@/types/cash-shift";
 import type { CashTransaction } from "@/types/cash-transaction";
 
 const subscribeNever = () => () => {};
@@ -34,15 +40,27 @@ const subscribeNever = () => () => {};
 export function CashDrawerPage({
   initialTransactions,
   initialCounts,
+  initialShifts,
 }: {
   initialTransactions: CashTransaction[];
   initialCounts: CashCount[];
+  initialShifts: CashShift[];
 }) {
   const [transactions, setTransactions] = useState(initialTransactions);
   const [counts, setCounts] = useState(initialCounts);
+  const [shifts, setShifts] = useState(initialShifts);
+  const [shiftModal, setShiftModal] = useState<"open" | "close" | null>(null);
   const [countOpen, setCountOpen] = useState(false);
   // Philippine "today". "" on the server so the clock can't cause a hydration mismatch.
   const today = useSyncExternalStore(subscribeNever, () => todayKey(), () => "");
+  const openShift = shifts.find((shift) => shift.closed_at === null) ?? null;
+  const openShiftSummary = useMemo(
+    () =>
+      openShift
+        ? computeShiftSummary(transactions, openShift.opened_at, null)
+        : null,
+    [transactions, openShift],
+  );
   const todaySummary = useMemo(
     () => (today ? computeDaySummary(transactions, today) : null),
     [transactions, today],
@@ -126,6 +144,13 @@ export function CashDrawerPage({
 
           {todaySummary ? <CashTodaySummary summary={todaySummary} /> : null}
 
+          <CashShiftCard
+            shifts={shifts}
+            openSummary={openShiftSummary}
+            onOpen={() => setShiftModal("open")}
+            onClose={() => setShiftModal("close")}
+          />
+
           <CashLastCountCard counts={counts} />
 
           <CashDrawerDateFilters
@@ -164,6 +189,32 @@ export function CashDrawerPage({
         description="Remove cash from the drawer as a withdrawal or to the vault."
       >
         <CashMovementForm mode="out" onSuccess={handleCreated} />
+      </ManagementModal>
+
+      <ManagementModal
+        open={shiftModal !== null}
+        onOpenChange={(open) => {
+          if (!open) setShiftModal(null);
+        }}
+        title={shiftModal === "close" ? "Close Shift" : "Open Shift"}
+        description={
+          shiftModal === "close"
+            ? "Count the drawer and close the shift."
+            : "Count the drawer to start a shift."
+        }
+      >
+        {shiftModal ? (
+          <CashShiftForm
+            mode={shiftModal}
+            expected={balances.drawerCash}
+            onSuccess={(shift) => {
+              setShifts((current) =>
+                [shift, ...current.filter((item) => item.id !== shift.id)].slice(0, 6),
+              );
+              setShiftModal(null);
+            }}
+          />
+        ) : null}
       </ManagementModal>
 
       <ManagementModal

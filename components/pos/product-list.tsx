@@ -6,10 +6,12 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { SearchIcon } from "lucide-react";
+import { ScanBarcodeIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { BarcodeScannerDialog } from "@/components/barcode/barcode-scanner-dialog";
 import { StockStatusBadge } from "@/components/stock-status-badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -71,6 +73,7 @@ export function PosProductList({
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [nameSort, setNameSort] = useState<NameSort>("name-asc");
+  const [scanOpen, setScanOpen] = useState(false);
 
   const query = deferredSearch.trim().toLowerCase();
 
@@ -92,10 +95,15 @@ export function PosProductList({
     const code = search.trim();
     if (!code) return;
 
+    setSearch("");
+    addByCode(code);
+  }
+
+  /** Adds the product whose SKU matches a typed, USB-scanned or camera-scanned code. */
+  function addByCode(code: string) {
     if (!onAddProduct) return;
 
     const match = findByExactSku(products, code);
-    setSearch("");
 
     if (!match) {
       toast.error("No product for this barcode", {
@@ -133,6 +141,17 @@ export function PosProductList({
             autoFocus
           />
         </div>
+        {onAddProduct ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setScanOpen(true)}
+          >
+            <ScanBarcodeIcon data-icon="inline-start" />
+            Scan
+          </Button>
+        ) : null}
         <select
           value={nameSort}
           onChange={(event) => setNameSort(event.target.value as NameSort)}
@@ -143,6 +162,13 @@ export function PosProductList({
           <option value="name-desc">Z–A</option>
         </select>
       </div>
+
+      <BarcodeScannerDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        onDetect={addByCode}
+        description="Scan product barcodes to add them to the cart. Keep scanning, then tap Done."
+      />
 
       <Table>
         <TableHeader>
