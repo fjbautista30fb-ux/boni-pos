@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StockMovementListItem } from "@/types/stock-movement";
 
 export const STOCK_MOVEMENT_SELECT =
@@ -5,9 +6,8 @@ export const STOCK_MOVEMENT_SELECT =
 
 export const STOCK_MOVEMENT_LIMIT = 200;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryStockMovements(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId?: string | number | null,
 ): Promise<StockMovementListItem[]> {
   let query = supabase

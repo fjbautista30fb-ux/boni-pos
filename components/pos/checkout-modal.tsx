@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   cartItemCount,
@@ -60,7 +60,17 @@ export function PosCheckoutModal({
   }) => void | Promise<void>;
 }) {
   const [cashGiven, setCashGiven] = useState("");
-  const [paymentMode, setPaymentMode] = useState<PaymentMode | null>(null);
+  const [chosenMode, setChosenMode] = useState<PaymentMode | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  // Start each opening with a blank payment form.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setCashGiven("");
+      setChosenMode(null);
+    }
+  }
 
   const total = cartTotal(lines);
   const itemCount = cartItemCount(lines);
@@ -73,6 +83,16 @@ export function PosCheckoutModal({
     amountPaid === null ? null : deriveStatus(amountPaid, total);
   const change =
     amountPaid === null ? null : amountPaid - total;
+  // A single valid mode is picked for the cashier; otherwise use their choice
+  // as long as it is still valid for the amount given.
+  const paymentMode: PaymentMode | null =
+    amountPaid === null
+      ? null
+      : modes.length === 1
+        ? modes[0]
+        : chosenMode && modes.includes(chosenMode)
+          ? chosenMode
+          : null;
   const needsCustomer = status !== null && status !== "Paid";
   const missingCustomer = needsCustomer && !hasCustomer;
   const canSave =
@@ -81,29 +101,6 @@ export function PosCheckoutModal({
     modes.includes(paymentMode) &&
     !missingCustomer &&
     !saving;
-
-  useEffect(() => {
-    if (open) {
-      setCashGiven("");
-      setPaymentMode(null);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (amountPaid === null) {
-      setPaymentMode(null);
-      return;
-    }
-
-    const nextModes = availableModes(amountPaid, total);
-    if (nextModes.length === 1) {
-      setPaymentMode(nextModes[0]);
-      return;
-    }
-    setPaymentMode((prev) =>
-      prev && nextModes.includes(prev) ? prev : null,
-    );
-  }, [amountPaid, total]);
 
   async function handleSave() {
     if (!canSave || amountPaid === null || !paymentMode) return;
@@ -239,7 +236,7 @@ export function PosCheckoutModal({
                         className="h-11"
                         aria-pressed={selected}
                         disabled={saving}
-                        onClick={() => setPaymentMode(mode)}
+                        onClick={() => setChosenMode(mode)}
                       >
                         {mode}
                       </Button>

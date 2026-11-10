@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,7 +136,11 @@ export function PosReportModal({
   );
   const [reportView, setReportView] = useState<ReportView>("sales");
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+
+  // Reset to today's report each time the modal opens.
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       const today = todayInputValue();
       setDateFrom(today);
@@ -144,7 +148,7 @@ export function PosReportModal({
       setReportSales(null);
       setReportView("sales");
     }
-  }, [open]);
+  }
 
   const canCreate =
     Boolean(dateFrom) && Boolean(dateTo) && dateFrom <= dateTo;

@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectAll } from "@/lib/queries/paginate";
 import {
   countOpenSales,
@@ -22,9 +23,8 @@ export const CUSTOMER_PAYMENT_SELECT =
 export const CUSTOMER_SALE_SELECT =
   "id, store_id, customer_id, total_amount, amount_paid, payment_mode, payment_status, created_at";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCustomers(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
 ): Promise<Customer[]> {
   return selectAll<Customer>(() =>
@@ -36,9 +36,8 @@ export async function queryCustomers(
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCustomerById(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
   customerId: string | number,
 ): Promise<Customer | null> {
@@ -56,9 +55,8 @@ export async function queryCustomerById(
   return (data as Customer | null) ?? null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCustomerSales(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
   customerId: string | number,
 ): Promise<CustomerSaleSummary[]> {
@@ -85,9 +83,8 @@ export async function queryCustomerSales(
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCustomerPayments(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
   customerId: string | number,
 ): Promise<CustomerPayment[]> {
@@ -127,9 +124,8 @@ export async function queryCustomerPayments(
   }));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCustomerListItems(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
 ): Promise<CustomerListItem[]> {
   const customers = await queryCustomers(supabase, storeId);

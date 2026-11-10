@@ -1,12 +1,12 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectAll } from "@/lib/queries/paginate";
 import type { Expense } from "@/types/expense";
 
 export const EXPENSE_SELECT =
   "id, store_id, amount, note, expense_date, created_at";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryExpenses(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number | (string | number)[],
 ): Promise<Expense[]> {
   const rows = await selectAll<Expense>(() => {

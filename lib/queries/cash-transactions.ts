@@ -1,12 +1,12 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectAll } from "@/lib/queries/paginate";
 import type { CashTransaction } from "@/types/cash-transaction";
 
 export const CASH_TRANSACTION_SELECT =
   "ct_id, date, type, direction, amount, store_id, note, created_at";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function queryCashTransactions(
-  supabase: any,
+  supabase: SupabaseClient,
   storeId: string | number,
 ): Promise<CashTransaction[]> {
   const rows = await selectAll<CashTransaction>(

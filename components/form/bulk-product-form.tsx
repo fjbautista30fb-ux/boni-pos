@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import {
 } from "@/components/form/bulk-product-form-schema";
 import { ProductImagePicker } from "@/components/form/product-image-picker";
 import { Button } from "@/components/ui/button";
+import { useFilePreview } from "@/hooks/use-file-preview";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,17 +119,7 @@ function BulkRowPhotoCell({
   onFileSelected: (file: File) => void;
   onClear: () => void;
 }) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+  const previewUrl = useFilePreview(file);
 
   return (
     <ProductImagePicker

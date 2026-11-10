@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { createElement, useDeferredValue, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { SearchIcon } from "lucide-react";
@@ -198,6 +198,13 @@ export function CategoryForm({
   );
 }
 
+function CategoryIcon({
+  name,
+  ...props
+}: { name: string } & React.ComponentProps<"svg">) {
+  return createElement(getCategoryIcon(name), props);
+}
+
 function LucideIconPicker({
   value,
   onChange,
@@ -209,7 +216,6 @@ function LucideIconPicker({
 }) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
-  const SelectedIcon = getCategoryIcon(value);
 
   const matches = useMemo(() => {
     if (!deferredQuery) {
@@ -234,7 +240,7 @@ function LucideIconPicker({
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2 border bg-muted/30 px-2 py-1.5">
-        <SelectedIcon className="size-4 shrink-0" aria-hidden />
+        <CategoryIcon name={value} className="size-4 shrink-0" aria-hidden />
         <span className="truncate text-sm font-medium">{value}</span>
       </div>
 

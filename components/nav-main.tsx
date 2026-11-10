@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
@@ -31,12 +31,13 @@ function NavCollapsibleItem({ item }: { item: NavItem }) {
   const Icon = item.icon;
   const isActive = isNavItemActive(pathname, item);
   const [open, setOpen] = useState(isActive);
+  const [wasActive, setWasActive] = useState(isActive);
 
-  useEffect(() => {
-    if (isActive) {
-      setOpen(true);
-    }
-  }, [isActive]);
+  // Open the group when navigation lands inside it.
+  if (isActive !== wasActive) {
+    setWasActive(isActive);
+    if (isActive) setOpen(true);
+  }
 
   return (
     <SidebarMenuItem>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckIcon, CopyIcon, QrCodeIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
@@ -20,9 +20,10 @@ export function SellerCatalogQrAction({
   const [catalogUrl, setCatalogUrl] = useState("");
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
+  function openModal() {
     setCatalogUrl(`${window.location.origin}/s/${storeId}`);
-  }, [storeId]);
+    setOpen(true);
+  }
 
   async function copyLink() {
     if (!catalogUrl) return;
@@ -43,7 +44,7 @@ export function SellerCatalogQrAction({
         type="button"
         size="sm"
         className="w-full sm:w-auto"
-        onClick={() => setOpen(true)}
+        onClick={openModal}
       >
         <QrCodeIcon data-icon="inline-start" />
         Catalog QR

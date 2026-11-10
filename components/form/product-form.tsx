@@ -12,6 +12,7 @@ import {
 import { ProductImagePicker } from "@/components/form/product-image-picker";
 import { ConfirmDialog } from "@/components/management/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { useFilePreview } from "@/hooks/use-file-preview";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,10 +95,11 @@ export function ProductForm({
     null,
   );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(
-    product?.image_url ?? null,
-  );
   const [imageRemoved, setImageRemoved] = useState(false);
+  const filePreview = useFilePreview(selectedFile);
+  const previewUrl =
+    filePreview ??
+    (selectedFile || imageRemoved ? null : (product?.image_url ?? null));
 
   const isStoreLocked = lockedStoreId !== undefined && lockedStoreId !== "";
   const defaultStoreId = isStoreLocked
@@ -145,21 +147,8 @@ export function ProductForm({
     [categoryItems],
   );
 
-  useEffect(() => {
-    reset(
-      product ? productToValues(product) : emptyValues(defaultStoreId),
-    );
-    setSelectedFile(null);
-    setPreviewUrl(product?.image_url ?? null);
-    setImageRemoved(false);
-  }, [product, defaultStoreId, reset]);
-
-  useEffect(() => {
-    if (!selectedFile) return;
-    const objectUrl = URL.createObjectURL(selectedFile);
-    setPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [selectedFile]);
+  // Switching product remounts this form (the parent keys it by product id), so
+  // the form values and image state start fresh without an effect.
 
   useEffect(() => {
     if (
@@ -255,7 +244,6 @@ export function ProductForm({
     });
     reset(emptyValues(defaultStoreId));
     setSelectedFile(null);
-    setPreviewUrl(null);
     setImageRemoved(false);
     onSuccess?.(result.data);
   }
@@ -296,14 +284,12 @@ export function ProductForm({
     });
     setPendingValues(null);
     setSelectedFile(null);
-    setPreviewUrl(result.data.image_url ?? null);
     setImageRemoved(false);
     onSuccess?.(result.data);
   }
 
   function clearImage() {
     setSelectedFile(null);
-    setPreviewUrl(null);
     setImageRemoved(true);
   }
 
