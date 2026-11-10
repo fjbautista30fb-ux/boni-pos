@@ -5,6 +5,7 @@ import { useState } from "react";
 import { UserForm } from "@/components/form/user-form";
 import { ManagementModal } from "@/components/management/management-modal";
 import { PageHeader } from "@/components/management/page-header";
+import { SignupRequests } from "@/components/signup-requests";
 import { UsersTable } from "@/components/users-table";
 import type { AdminUser } from "@/types/admin-user";
 import type { Store } from "@/types/store";
@@ -56,6 +57,12 @@ export function UserManagementPage({
     );
   }
 
+  // Unconfirmed signups stay hidden: the email was never verified.
+  const requests = users.filter(
+    (user) => user.status !== "approved" && user.email_confirmed,
+  );
+  const members = users.filter((user) => user.status === "approved");
+
   const isEditing = Boolean(editingUser);
 
   return (
@@ -68,8 +75,12 @@ export function UserManagementPage({
             buttonText="Add User"
             onAction={handleAdd}
           />
+          <SignupRequests
+            requests={requests}
+            onUserUpdated={handleUserUpdated}
+          />
           <UsersTable
-            users={users}
+            users={members}
             stores={stores}
             currentUserId={currentUserId}
             onEdit={handleEdit}

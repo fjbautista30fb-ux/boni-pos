@@ -51,6 +51,21 @@ export async function toggleUserActive(input: {
     }
   }
 
+  if (parsed.data.is_active) {
+    const { data: target } = await admin
+      .from("user")
+      .select("status")
+      .eq("uuid", parsed.data.id)
+      .single();
+
+    if (target?.status !== "approved") {
+      return {
+        success: false,
+        error: "Approve this signup request before activating the user",
+      };
+    }
+  }
+
   const { error } = await admin
     .from("user")
     .update({ is_active: parsed.data.is_active })

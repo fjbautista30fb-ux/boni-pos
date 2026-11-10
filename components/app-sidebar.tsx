@@ -25,8 +25,12 @@ import { CommandIcon } from "lucide-react";
 
 export function AppSidebar({
   role,
+  badges,
   ...props
-}: React.ComponentProps<typeof Sidebar> & { role: AppRole }) {
+}: React.ComponentProps<typeof Sidebar> & {
+  role: AppRole;
+  badges?: Record<string, number>;
+}) {
   const navItems = getNavItems(role);
   const roleTitle = getRoleTitle(role);
   const title = `${roleTitle} Dashboard`;
@@ -60,7 +64,7 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navItems} />
+        <NavMain items={navItems} badges={badges} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

@@ -75,9 +75,17 @@ export async function updateSession(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from("user")
-    .select("role, is_active")
+    .select("role, is_active, status")
     .eq("uuid", userId)
     .single();
+
+  // Signed up but not approved yet (or rejected): only the /pending notice.
+  if (profile && profile.status !== "approved") {
+    if (isProtected || pathname === "/") {
+      return redirectWithCookies(request, "/pending", supabaseResponse);
+    }
+    return supabaseResponse;
+  }
 
   const role = profile?.role as string | undefined;
   const isActive = profile?.is_active === true;
@@ -91,7 +99,9 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  if (isLogin || pathname === "/") {
+  const isSignup = pathname === "/signup" || pathname.startsWith("/signup/");
+
+  if (isLogin || isSignup || pathname === "/") {
     return redirectWithCookies(request, dashboard, supabaseResponse);
   }
 

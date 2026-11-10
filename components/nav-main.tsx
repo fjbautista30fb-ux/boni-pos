@@ -15,6 +15,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -96,7 +97,7 @@ function NavCollapsibleItem({ item }: { item: NavItem }) {
   );
 }
 
-function NavLinkItem({ item }: { item: NavItem }) {
+function NavLinkItem({ item, badge }: { item: NavItem; badge?: number }) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const Icon = item.icon;
@@ -121,11 +122,19 @@ function NavLinkItem({ item }: { item: NavItem }) {
         <Icon />
         <span>{item.title}</span>
       </SidebarMenuButton>
+      {badge ? <SidebarMenuBadge>{badge}</SidebarMenuBadge> : null}
     </SidebarMenuItem>
   );
 }
 
-export function NavMain({ items }: { items: NavItem[] }) {
+export function NavMain({
+  items,
+  badges,
+}: {
+  items: NavItem[];
+  /** Count shown next to a link, keyed by its url. */
+  badges?: Record<string, number>;
+}) {
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
@@ -134,7 +143,11 @@ export function NavMain({ items }: { items: NavItem[] }) {
             item.items?.length ? (
               <NavCollapsibleItem key={item.title} item={item} />
             ) : (
-              <NavLinkItem key={item.title} item={item} />
+              <NavLinkItem
+                key={item.title}
+                item={item}
+                badge={badges?.[item.url]}
+              />
             ),
           )}
         </SidebarMenu>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -21,27 +22,37 @@ type UserProfile = {
   role: string;
   is_active: boolean;
   name: string;
+  status: string;
 };
+
+type ProfileResult =
+  | { kind: "ok"; profile: UserProfile }
+  | { kind: "awaiting-approval" }
+  | { kind: "error"; error: string };
 
 async function loadActiveProfile(
   supabase: ReturnType<typeof createClient>,
   userId: string,
-): Promise<{ profile: UserProfile | null; error: string | null }> {
+): Promise<ProfileResult> {
   const { data, error } = await supabase
     .from("user")
-    .select("role, is_active, name")
+    .select("role, is_active, name, status")
     .eq("uuid", userId)
     .single();
 
   if (error || !data) {
-    return { profile: null, error: "Account profile not found." };
+    return { kind: "error", error: "Account profile not found." };
+  }
+
+  if (data.status === "pending" || data.status === "rejected") {
+    return { kind: "awaiting-approval" };
   }
 
   if (!data.is_active) {
-    return { profile: null, error: "This account is inactive." };
+    return { kind: "error", error: "This account is inactive." };
   }
 
-  return { profile: data as UserProfile, error: null };
+  return { kind: "ok", profile: data as UserProfile };
 }
 
 export function LoginForm() {
@@ -66,21 +77,23 @@ export function LoginForm() {
         return;
       }
 
-      const { profile, error: profileError } = await loadActiveProfile(
-        supabase,
-        user.id,
-      );
+      const result = await loadActiveProfile(supabase, user.id);
 
       if (cancelled) return;
 
-      if (!profile) {
+      if (result.kind === "awaiting-approval") {
+        router.replace("/pending");
+        return;
+      }
+
+      if (result.kind === "error") {
         await supabase.auth.signOut();
-        setError(profileError);
+        setError(result.error);
         setCheckingSession(false);
         return;
       }
 
-      const path = dashboardPathForRole(profile.role);
+      const path = dashboardPathForRole(result.profile.role);
       if (path) {
         router.replace(path);
         return;
@@ -113,19 +126,21 @@ export function LoginForm() {
       return;
     }
 
-    const { profile, error: profileError } = await loadActiveProfile(
-      supabase,
-      authData.user.id,
-    );
+    const result = await loadActiveProfile(supabase, authData.user.id);
 
-    if (!profile) {
+    if (result.kind === "awaiting-approval") {
+      router.replace("/pending");
+      return;
+    }
+
+    if (result.kind === "error") {
       await supabase.auth.signOut();
-      setError(profileError);
+      setError(result.error);
       setLoading(false);
       return;
     }
 
-    const path = dashboardPathForRole(profile.role);
+    const path = dashboardPathForRole(result.profile.role);
     if (!path) {
       await supabase.auth.signOut();
       setError("Unknown account role.");
@@ -191,10 +206,16 @@ export function LoginForm() {
             </p>
           ) : null}
         </CardContent>
-        <CardFooter className="pt-(--card-spacing)">
+        <CardFooter className="flex-col gap-3 pt-(--card-spacing)">
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Signing in…" : "Sign in"}
           </Button>
+          <p className="text-sm text-muted-foreground">
+            New seller?{" "}
+            <Link href="/signup" className="underline underline-offset-4">
+              Request access
+            </Link>
+          </p>
         </CardFooter>
       </form>
     </Card>

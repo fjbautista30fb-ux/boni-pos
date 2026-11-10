@@ -46,9 +46,13 @@ export async function createUser(input: {
 
   const userId = created.user.id;
 
+  // The auth.users trigger already created a pending seller row; promote it.
   const { error: profileError } = await admin
     .from("user")
-    .insert({ uuid: userId, role, is_active: true, name });
+    .upsert(
+      { uuid: userId, role, is_active: true, status: "approved", name },
+      { onConflict: "uuid" },
+    );
 
   if (profileError) {
     await admin.auth.admin.deleteUser(userId);
