@@ -42,3 +42,16 @@ next-env.d.ts
 
 # claude code local settings
 .claude/settings.local.json
+
+# graphify output
+graphify-out/
+
+# AI tooling and local config (keep out of the public repo)
+.agents/
+.claude/
+.cursor/
+.mcp.json
+AGENTS.md
+CLAUDE.md
+skills-lock.json
+.graphifyignore
